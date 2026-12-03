@@ -1,6 +1,10 @@
 package com.example.busbooking.exception;
 
+import com.example.busbooking.api.concurrency.BookingCapacityExceededException;
 import com.example.busbooking.domain.exception.*;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.http.*;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
@@ -134,6 +138,29 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(InsufficientSeatsException.class)
     public ResponseEntity<Object> insufficientSeats(InsufficientSeatsException error, WebRequest request) {
         return reply(request, 409, "INSUFFICIENT_SEATS", error.getMessage(), Map.of(), new HttpHeaders());
+    }
+
+    @ExceptionHandler(BookingCapacityExceededException.class)
+    public ResponseEntity<Object> bookingCapacityExceeded(WebRequest request) {
+        return busy(request, "BOOKING_BUSY", "Too many bookings are being processed; try again shortly");
+    }
+
+    // The row lock was not acquired within lock_timeout (or the transaction was a deadlock victim).
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    public ResponseEntity<Object> lockTimeout(WebRequest request) {
+        return busy(request, "RESOURCE_BUSY", "The resource is busy; try again shortly");
+    }
+
+    // No database connection became free within the pool's connection timeout.
+    @ExceptionHandler({CannotCreateTransactionException.class, DataAccessResourceFailureException.class})
+    public ResponseEntity<Object> databaseBusy(WebRequest request) {
+        return busy(request, "DATABASE_BUSY", "The service is busy; try again shortly");
+    }
+
+    private ResponseEntity<Object> busy(WebRequest request, String code, String message) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(HttpHeaders.RETRY_AFTER, "1");
+        return reply(request, 503, code, message, Map.of(), headers);
     }
 
     @ExceptionHandler(Exception.class)
