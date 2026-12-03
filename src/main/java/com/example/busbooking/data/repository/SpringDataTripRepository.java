@@ -94,10 +94,6 @@ public interface SpringDataTripRepository
         SELECT count(t)
         FROM TripEntity t
         JOIN t.route r
-        JOIN r.origin
-        JOIN r.destination
-        JOIN t.vehicle v
-        JOIN v.operator
         WHERE t.status = com.example.busbooking.domain.enums.TripStatus.SCHEDULED
           AND t.departureTime > :now
           AND (:skipOrigin = true OR r.origin.id = :originId)
