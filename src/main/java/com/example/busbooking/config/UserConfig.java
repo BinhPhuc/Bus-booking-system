@@ -28,12 +28,8 @@ public class UserConfig {
             if (!properties.isEnabled()) { return; }
             var result = service.bootstrap(new RegisterCommand(properties.getFullName(), properties.getEmail(),
                     properties.getPassword(), properties.getPhone()));
-            var logger = LoggerFactory.getLogger(UserConfig.class);
-            if (result == BootstrapSuperAdminService.Result.CREATED_EMAIL_PENDING) {
-                logger.warn("Super admin is pending email verification; request another code after the resend cooldown");
-            } else {
-                logger.info("Super admin bootstrap completed: {}. Email verification is required before login", result);
-            }
+            LoggerFactory.getLogger(UserConfig.class)
+                    .info("Super admin bootstrap completed: {}. Email verification is required before login", result);
         };
     }
 }

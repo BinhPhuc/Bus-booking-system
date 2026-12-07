@@ -207,7 +207,7 @@ flowchart TD
     J --> K
 ```
 
-Với đăng ký/xác minh email, hệ thống còn có `EmailVerificationService`, `VerificationCodeProvider` và `EmailVerificationSender`. `notification/SmtpEmailVerificationSender` gửi email thông qua SMTP; Mailpit có thể dùng làm SMTP thử nghiệm. **OTP và JWT là hai cơ chế khác nhau**: OTP xác minh email, còn JWT xác thực các request sau đăng nhập.
+Với đăng ký/xác minh email, hệ thống còn có `EmailVerificationService`, `VerificationCodeProvider` và `EmailVerificationSender`. Đăng ký và gửi lại mã chỉ ghi yêu cầu vào bảng `email_outbox`; `notification/EmailOutboxWorker` chạy nền, gọi `EmailOutboxDispatcher` để sinh mã và gửi qua `notification/SmtpEmailVerificationSender` (SMTP), tự gửi lại khi lỗi; Mailpit có thể dùng làm SMTP thử nghiệm. **OTP và JWT là hai cơ chế khác nhau**: OTP xác minh email, còn JWT xác thực các request sau đăng nhập.
 
 ### Phân quyền
 

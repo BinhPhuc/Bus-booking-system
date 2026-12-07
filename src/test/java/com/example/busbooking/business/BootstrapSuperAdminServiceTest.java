@@ -74,12 +74,6 @@ class BootstrapSuperAdminServiceTest {
     }
 
     @Test
-    void smtpFailureReturnsPendingStateForResendWithoutPretendingVerificationSucceeded() {
-        when(verification.register(any())).thenThrow(new EmailDeliveryException());
-        assertThat(bootstrap.bootstrap(command)).isEqualTo(BootstrapSuperAdminService.Result.CREATED_EMAIL_PENDING);
-    }
-
-    @Test
     void concurrentWinnerWithSameEmailIsIdempotent() {
         when(users.findSuperAdmin()).thenReturn(Optional.empty(), Optional.of(root(UserStatus.ACTIVE, false)));
         when(verification.register(any())).thenThrow(new SuperAdminAlreadyExistsException());

@@ -28,9 +28,12 @@ import static org.assertj.core.api.Assertions.*;
 @ActiveProfiles("test")
 class AuthServiceIntegrationTest {
     private static final String EMAIL = "auth.phase1.user@example.com";
+    private static final int MAX_SEND_ATTEMPTS = 5;
+    private static final Duration RETRY_BASE_DELAY = Duration.ofSeconds(30);
     @Autowired private UserRepository users;
     @Autowired private RoleRepository roles;
     @Autowired private EmailVerificationRepository verificationRepository;
+    @Autowired private EmailOutboxRepository outboxRepository;
     @Autowired private PasswordHasher passwords;
     @Autowired private VerificationCodeProvider codes;
     @Autowired private JdbcTemplate jdbc;
@@ -45,19 +48,23 @@ class AuthServiceIntegrationTest {
     void setUp() {
         cleanFixtures();
         clock.now = Instant.parse("2026-10-22T00:00:00Z");
-        verification = verification((email, code, expiry) -> deliveries.add(new Delivery(email, code, expiry)));
+        verification = new EmailVerificationService(verificationRepository, codes, clock);
         auth = auth(users, verification);
     }
 
     @AfterEach
     void cleanFixtures() {
         jdbc.update("DELETE FROM users WHERE email LIKE 'auth.phase1.%@example.com'");
+        deliveries.clear();
     }
 
     @Test
     void registrationSendsOtpAndLoginSucceedsOnlyAfterOneTimeVerification() {
         var registered = auth.register(command(EMAIL));
         assertThat(registered.emailVerified()).isFalse();
+        // Registration only queues the mail; nothing is sent until the outbox runs.
+        assertThat(deliveries).isEmpty();
+        deliver();
         assertThat(deliveries).hasSize(1);
         User stored = users.findByEmail(EMAIL).orElseThrow();
         assertThat(passwords.matches("Password123", stored.getPasswordHash())).isTrue();
@@ -77,6 +84,7 @@ class AuthServiceIntegrationTest {
     @Test
     void wrongAttemptsPersistAndFiveFailuresBlockEvenCorrectCode() {
         auth.register(command(EMAIL));
+        deliver();
         String code = deliveries.getFirst().code();
         String wrong = code.equals("000000") ? "111111" : "000000";
         for (int attempt = 1; attempt <= 5; attempt++) {
@@ -92,6 +100,7 @@ class AuthServiceIntegrationTest {
     @Test
     void expiresExactlyAtTenMinutesWithoutSleeping() {
         auth.register(command(EMAIL));
+        deliver();
         clock.advance(Duration.ofMinutes(10));
         assertThatThrownBy(this::verifyLatest).isInstanceOf(InvalidVerificationCodeException.class);
     }
@@ -99,6 +108,7 @@ class AuthServiceIntegrationTest {
     @Test
     void rejectsOtpThatExpiresWhileVerificationWaitsForTheAccountLock() throws Exception {
         auth.register(command(EMAIL));
+        deliver();
         long userId = users.findByEmail(EMAIL).orElseThrow().getId();
         var executor = Executors.newSingleThreadExecutor();
         try (var connection = dataSource.getConnection()) {
@@ -133,6 +143,7 @@ class AuthServiceIntegrationTest {
     @Test
     void resendingHasCooldownAndInvalidatesPreviousChallenge() {
         auth.register(command(EMAIL));
+        deliver();
         String oldCode = deliveries.getFirst().code();
         assertThatThrownBy(() -> verification.resend(EMAIL)).isInstanceOf(VerificationRateLimitException.class);
         assertThat(deliveries).hasSize(1);
@@ -143,9 +154,11 @@ class AuthServiceIntegrationTest {
             public String generate() { return replacement; }
             public String digest(String email, String code) { return codes.digest(email, code); }
         };
-        var resendService = new EmailVerificationService(verificationRepository, replacementCodes,
-                (email, code, expiry) -> deliveries.add(new Delivery(email, code, expiry)), clock);
-        resendService.resend(" AUTH.PHASE1.USER@EXAMPLE.COM ");
+        verification.resend(" AUTH.PHASE1.USER@EXAMPLE.COM ");
+        // The previous code stops working as soon as a new one is requested.
+        assertThatThrownBy(() -> verification.verify(new VerifyEmailCommand(EMAIL, oldCode)))
+                .isInstanceOf(InvalidVerificationCodeException.class);
+        dispatcher(replacementCodes, this::record).dispatchDue();
         assertThat(deliveries).hasSize(2);
         assertThatThrownBy(() -> verification.verify(new VerifyEmailCommand(EMAIL, oldCode)))
                 .isInstanceOf(InvalidVerificationCodeException.class);
@@ -155,6 +168,7 @@ class AuthServiceIntegrationTest {
     @Test
     void resendingAfterLockoutRestoresAttemptsButNotBeforeCooldown() {
         auth.register(command(EMAIL));
+        deliver();
         String wrong = deliveries.getFirst().code().equals("000000") ? "111111" : "000000";
         for (int i = 0; i < 5; i++) {
             assertThatThrownBy(() -> verification.verify(new VerifyEmailCommand(EMAIL, wrong)))
@@ -162,6 +176,7 @@ class AuthServiceIntegrationTest {
         }
         clock.advance(Duration.ofSeconds(60));
         verification.resend(EMAIL);
+        deliver();
         verifyLatest();
         assertThat(users.findByEmail(EMAIL).orElseThrow().isEmailVerified()).isTrue();
     }
@@ -170,9 +185,11 @@ class AuthServiceIntegrationTest {
     void verifiedUnknownAndInactiveAccountsDoNotReceiveResendMail() {
         verification.resend("auth.phase1.missing@example.com");
         auth.register(command(EMAIL));
+        deliver();
         verifyLatest();
         clock.advance(Duration.ofMinutes(1));
         verification.resend(EMAIL);
+        deliver();
         assertThat(deliveries).hasSize(1);
         jdbc.update("UPDATE users SET status = 'INACTIVE' WHERE email = ?", EMAIL);
         assertThatThrownBy(() -> auth.login(login())).isInstanceOf(InvalidCredentialsException.class);
@@ -182,10 +199,12 @@ class AuthServiceIntegrationTest {
     @Test
     void inactivePendingUserCannotVerifyOrReceiveResend() {
         auth.register(command(EMAIL));
+        deliver();
         jdbc.update("UPDATE users SET status = 'INACTIVE' WHERE email = ?", EMAIL);
         assertThatThrownBy(this::verifyLatest).isInstanceOf(InvalidVerificationCodeException.class);
         clock.advance(Duration.ofMinutes(1));
         verification.resend(EMAIL);
+        deliver();
         assertThat(deliveries).hasSize(1);
     }
 
@@ -196,6 +215,7 @@ class AuthServiceIntegrationTest {
         assertThatThrownBy(() -> verification.verify(new VerifyEmailCommand(EMAIL, "012345")))
                 .isInstanceOf(InvalidVerificationCodeException.class);
         verification.resend(EMAIL);
+        deliver();
         assertThat(deliveries).hasSize(1);
         verifyLatest();
         assertThat(auth.login(login()).user().emailVerified()).isTrue();
@@ -204,6 +224,7 @@ class AuthServiceIntegrationTest {
     @Test
     void concurrentResendSendsOnlyOneEmailAndCooldownIsAtomic() throws Exception {
         auth.register(command(EMAIL));
+        deliver();
         clock.advance(Duration.ofSeconds(60));
         CyclicBarrier start = new CyclicBarrier(2);
         var outcomes = parallel(() -> {
@@ -212,31 +233,48 @@ class AuthServiceIntegrationTest {
             catch (VerificationRateLimitException limited) { return "limited"; }
         });
         assertThat(outcomes).containsExactlyInAnyOrder("sent", "limited");
+        deliver();
         assertThat(deliveries).hasSize(2);
     }
 
     @Test
-    void smtpFailureKeepsRecoverablePendingAccountAndResendWorks() {
-        var failedDelivery = verification((email, code, expiry) -> { throw new EmailDeliveryException(); });
-        assertThatThrownBy(() -> auth(users, failedDelivery).register(command(EMAIL)))
-                .isInstanceOf(EmailDeliveryException.class);
+    void smtpFailureKeepsTheMailQueuedAndItIsRetriedAfterTheDelay() {
+        // Registration succeeds while the mail server is down.
+        auth.register(command(EMAIL));
+        var failing = dispatcher(codes, (email, code, expiry) -> { throw new EmailDeliveryException(); });
+        assertThat(failing.dispatchDue().failed()).isEqualTo(1);
         assertThat(users.findByEmail(EMAIL)).isPresent();
         assertThatThrownBy(() -> auth.login(login())).isInstanceOf(InvalidCredentialsException.class);
-        clock.advance(Duration.ofSeconds(60));
-        verification.resend(EMAIL);
+        // Not retried before the retry delay has passed.
+        assertThat(deliver().sent()).isZero();
+        clock.advance(RETRY_BASE_DELAY);
+        assertThat(deliver().sent()).isEqualTo(1);
         verifyLatest();
         assertThat(auth.login(login()).user().emailVerified()).isTrue();
+    }
+
+    @Test
+    void mailIsDroppedAfterTheLastAttemptAndResendQueuesItAgain() {
+        auth.register(command(EMAIL));
+        var failing = dispatcher(codes, (email, code, expiry) -> { throw new EmailDeliveryException(); });
+        for (int attempt = 1; attempt <= MAX_SEND_ATTEMPTS; attempt++) {
+            assertThat(failing.dispatchDue().failed()).isEqualTo(1);
+            clock.advance(Duration.ofMinutes(10));
+        }
+        assertThat(failing.dispatchDue()).isEqualTo(new EmailOutboxDispatcher.Result(0, 0, 1));
+        assertThat(deliver().sent()).isZero();
+        verification.resend(EMAIL);
+        assertThat(deliver().sent()).isEqualTo(1);
+        verifyLatest();
     }
 
     @Test
     void accountAndChallengeAreCreatedAtomically() {
         User pending = new User(null, "Hoang", EMAIL, passwords.hash("Password123"), "0901234567",
                 roles.findByName(RoleName.USER).orElseThrow(), UserStatus.ACTIVE, false, null, null);
-        // A hash longer than VARCHAR(64) violates the column constraint, triggering a DataIntegrityViolationException.
+        // An expiry that is not after the request time violates ck_email_verification_expiry.
         // The @Transactional boundary on createPending() must roll back the user INSERT atomically.
-        String tooLongHash = "x".repeat(65);
-        assertThatThrownBy(() -> verificationRepository.createPending(pending, tooLongHash,
-                clock.instant(), clock.instant().plusSeconds(600)))
+        assertThatThrownBy(() -> verificationRepository.createPending(pending, clock.instant(), clock.instant()))
                 .isInstanceOf(DataIntegrityViolationException.class);
         assertThat(users.findByEmail(EMAIL)).isEmpty();
     }
@@ -262,6 +300,7 @@ class AuthServiceIntegrationTest {
             catch (DuplicateEmailException duplicate) { return "duplicate"; }
         });
         assertThat(outcomes).containsExactlyInAnyOrder("created", "duplicate");
+        deliver();
         assertThat(deliveries).hasSize(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE email = ?", Long.class, EMAIL)).isEqualTo(1L);
     }
@@ -269,6 +308,7 @@ class AuthServiceIntegrationTest {
     @Test
     void concurrentVerificationConsumesCodeOnlyOnce() throws Exception {
         auth.register(command(EMAIL));
+        deliver();
         CyclicBarrier start = new CyclicBarrier(2);
         var outcomes = parallel(() -> {
             await(start);
@@ -285,8 +325,16 @@ class AuthServiceIntegrationTest {
         }, verifier);
     }
 
-    private EmailVerificationService verification(EmailVerificationSender sender) {
-        return new EmailVerificationService(verificationRepository, codes, sender, clock);
+    // Stands in for the background worker: sends whatever is due at the test clock's time.
+    private EmailOutboxDispatcher.Result deliver() { return dispatcher(codes, this::record).dispatchDue(); }
+
+    private EmailOutboxDispatcher dispatcher(VerificationCodeProvider codeProvider, EmailVerificationSender sender) {
+        return new EmailOutboxDispatcher(outboxRepository, codeProvider, sender, clock,
+                50, MAX_SEND_ATTEMPTS, RETRY_BASE_DELAY);
+    }
+
+    private void record(String email, String code, Instant expiresAt) {
+        deliveries.add(new Delivery(email, code, expiresAt));
     }
 
     private RegisterCommand command(String email) {

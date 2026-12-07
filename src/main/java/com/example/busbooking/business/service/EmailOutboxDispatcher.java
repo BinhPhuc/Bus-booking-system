@@ -1,0 +1,77 @@
+package com.example.busbooking.business.service;
+
+import com.example.busbooking.business.port.notification.EmailVerificationSender;
+import com.example.busbooking.business.port.repository.EmailOutboxRepository;
+import com.example.busbooking.business.port.security.VerificationCodeProvider;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
+
+/**
+ * Sends queued verification mails. Each run sends at most batchSize mails, which paces the SMTP
+ * server; a failed mail is retried later with a growing delay, up to maxAttempts.
+ */
+public class EmailOutboxDispatcher {
+    private static final Duration MAX_RETRY_DELAY = Duration.ofMinutes(10);
+
+    private final EmailOutboxRepository outbox;
+    private final VerificationCodeProvider codes;
+    private final EmailVerificationSender sender;
+    private final Clock clock;
+    private final int batchSize;
+    private final int maxAttempts;
+    private final Duration retryBaseDelay;
+
+    public EmailOutboxDispatcher(EmailOutboxRepository outbox, VerificationCodeProvider codes,
+                                 EmailVerificationSender sender, Clock clock,
+                                 int batchSize, int maxAttempts, Duration retryBaseDelay) {
+        if (batchSize < 1 || maxAttempts < 1 || retryBaseDelay.isNegative() || retryBaseDelay.isZero()) {
+            throw new IllegalArgumentException("Email outbox settings must be positive");
+        }
+        this.outbox = outbox;
+        this.codes = codes;
+        this.sender = sender;
+        this.clock = clock;
+        this.batchSize = batchSize;
+        this.maxAttempts = maxAttempts;
+        this.retryBaseDelay = retryBaseDelay;
+    }
+
+    public Result dispatchDue() {
+        int abandoned = outbox.discardExhausted(clock.instant(), maxAttempts);
+        int sent = 0;
+        while (sent < batchSize) {
+            Optional<EmailOutboxRepository.Claim> next = outbox.claimNext(clock.instant(), maxAttempts, this::retryDelay);
+            if (next.isEmpty()) { break; }
+            EmailOutboxRepository.Claim claim = next.get();
+            // The code exists only in memory here: the database gets its digest, the mail gets the code.
+            String code = codes.generate();
+            Instant expiresAt = clock.instant().plus(EmailVerificationService.CODE_TTL);
+            Optional<String> email = outbox.issueCode(claim.userId(), address -> codes.digest(address, code), expiresAt);
+            if (email.isEmpty()) {
+                // Account verified, deactivated or removed since the request was queued.
+                outbox.complete(claim);
+                continue;
+            }
+            try {
+                sender.send(email.get(), code, expiresAt);
+            } catch (RuntimeException failure) {
+                // Mail server unavailable: stop this run. The request stays queued for its retry time.
+                return new Result(sent, 1, abandoned);
+            }
+            outbox.complete(claim);
+            sent++;
+        }
+        return new Result(sent, 0, abandoned);
+    }
+
+    // 1st retry after the base delay, then doubling: 30 s, 1 min, 2 min, 4 min with the defaults.
+    private Duration retryDelay(int attempt) {
+        Duration delay = retryBaseDelay.multipliedBy(1L << Math.min(attempt - 1, 20));
+        return delay.compareTo(MAX_RETRY_DELAY) > 0 ? MAX_RETRY_DELAY : delay;
+    }
+
+    public record Result(int sent, int failed, int abandoned) { }
+}

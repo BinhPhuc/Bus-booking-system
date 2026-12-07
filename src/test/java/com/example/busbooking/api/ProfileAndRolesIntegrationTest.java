@@ -43,6 +43,7 @@ class ProfileAndRolesIntegrationTest {
     @Autowired RoleRepository roles;
     @Autowired RoleManagementRepository roleChanges;
     @Autowired JdbcTemplate jdbc;
+    @Autowired EmailOutboxDispatcher outbox;
     @MockitoBean EmailVerificationSender sender;
     private final Map<String, String> codes = new ConcurrentHashMap<>();
 
@@ -122,7 +123,7 @@ class ProfileAndRolesIntegrationTest {
         assertThat(bootstrap.bootstrap(rootCommand(ROOT))).isEqualTo(BootstrapSuperAdminService.Result.CREATED_VERIFICATION_SENT);
         postJson("/api/auth/login", Map.of("email", ROOT, "password", "Password123"))
                 .andExpect(status().isUnauthorized());
-        postJson("/api/auth/verify-email", Map.of("email", ROOT, "code", codes.get(ROOT))).andExpect(status().isNoContent());
+        postJson("/api/auth/verify-email", Map.of("email", ROOT, "code", deliveredCode(ROOT))).andExpect(status().isNoContent());
         var response = postJson("/api/auth/login", Map.of("email", ROOT, "password", "Password123"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.user.role").value("SUPER_ADMIN")).andReturn();
         String token = json.readTree(response.getResponse().getContentAsString()).get("token").asString();
@@ -177,7 +178,7 @@ class ProfileAndRolesIntegrationTest {
         auth.register(registration(EMPLOYEE));
         long id = users.findByEmail(EMPLOYEE).orElseThrow().getId();
         changeRole(root, id, "ADMIN").andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("ACCOUNT_NOT_ELIGIBLE"));
-        verification.verify(new VerifyEmailCommand(EMPLOYEE, codes.get(EMPLOYEE)));
+        verification.verify(new VerifyEmailCommand(EMPLOYEE, deliveredCode(EMPLOYEE)));
         jdbc.update("UPDATE users SET status = 'INACTIVE' WHERE id = ?", id);
         changeRole(root, id, "ADMIN").andExpect(status().isConflict());
         jdbc.update("UPDATE users SET status = 'ACTIVE' WHERE id = ?", id);
@@ -225,6 +226,7 @@ class ProfileAndRolesIntegrationTest {
         User root = users.findSuperAdmin().orElseThrow();
         assertThat(bootstrap.bootstrap(new RegisterCommand(null, ROOT, null, null))).isEqualTo(BootstrapSuperAdminService.Result.ALREADY_PRESENT);
         assertThat(users.findSuperAdmin().orElseThrow().getPasswordHash()).isEqualTo(root.getPasswordHash());
+        outbox.dispatchDue();
         verify(sender, times(1)).send(eq(ROOT), anyString(), any());
         assertThatThrownBy(() -> bootstrap.bootstrap(rootCommand("phase4.other-root@example.com"))).isInstanceOf(IllegalStateException.class);
     }
@@ -244,6 +246,7 @@ class ProfileAndRolesIntegrationTest {
     void concurrentBootstrapOfSameEmailCreatesOneSuperAdminAndOneEmail() throws Exception {
         var outcomes = parallel(() -> bootstrap.bootstrap(rootCommand(ROOT)).name());
         assertThat(outcomes).containsExactlyInAnyOrder("CREATED_VERIFICATION_SENT", "ALREADY_PRESENT");
+        outbox.dispatchDue();
         verify(sender, times(1)).send(eq(ROOT), anyString(), any());
         assertThat(users.findSuperAdmin()).isPresent();
     }
@@ -257,30 +260,34 @@ class ProfileAndRolesIntegrationTest {
             catch (IllegalStateException rejected) { return "rejected"; }
         });
         assertThat(outcomes).containsExactlyInAnyOrder("created", "rejected");
+        outbox.dispatchDue();
         verify(sender, times(1)).send(anyString(), anyString(), any());
     }
 
     @Test
     void bootstrapSmtpFailureLeavesPendingRootRecoverableByResend() throws Exception {
         doThrow(new EmailDeliveryException()).when(sender).send(anyString(), anyString(), any());
-        assertThat(bootstrap.bootstrap(rootCommand(ROOT))).isEqualTo(BootstrapSuperAdminService.Result.CREATED_EMAIL_PENDING);
+        assertThat(bootstrap.bootstrap(rootCommand(ROOT))).isEqualTo(BootstrapSuperAdminService.Result.CREATED_VERIFICATION_SENT);
+        assertThat(outbox.dispatchDue().failed()).isEqualTo(1);
         assertThat(users.findSuperAdmin().orElseThrow().isEmailVerified()).isFalse();
         doAnswer(call -> { codes.put(call.getArgument(0), call.getArgument(1)); return null; })
                 .when(sender).send(anyString(), anyString(), any());
         jdbc.update("UPDATE email_verifications SET sent_at = sent_at - INTERVAL '61 seconds' WHERE user_id = (SELECT id FROM users WHERE email = ?)", ROOT);
         postJson("/api/auth/resend-verification", Map.of("email", ROOT)).andExpect(status().isAccepted());
-        postJson("/api/auth/verify-email", Map.of("email", ROOT, "code", codes.get(ROOT))).andExpect(status().isNoContent());
+        postJson("/api/auth/verify-email", Map.of("email", ROOT, "code", deliveredCode(ROOT))).andExpect(status().isNoContent());
         postJson("/api/auth/login", Map.of("email", ROOT, "password", "Password123")).andExpect(status().isOk());
     }
 
+    // Mail is queued by register/resend; the test runs the outbox instead of the background worker.
+    private String deliveredCode(String email) { outbox.dispatchDue(); return codes.get(email); }
     private String rootToken() {
         bootstrap.bootstrap(rootCommand(ROOT));
-        verification.verify(new VerifyEmailCommand(ROOT, codes.get(ROOT)));
+        verification.verify(new VerifyEmailCommand(ROOT, deliveredCode(ROOT)));
         return auth.login(new LoginCommand(ROOT, "Password123")).token().value();
     }
     private String userToken(String email) {
         auth.register(registration(email));
-        verification.verify(new VerifyEmailCommand(email, codes.get(email)));
+        verification.verify(new VerifyEmailCommand(email, deliveredCode(email)));
         return auth.login(new LoginCommand(email, "Password123")).token().value();
     }
     private RegisterCommand registration(String email) { return new RegisterCommand("Hoang", email, "Password123", "0901234567"); }

@@ -633,16 +633,6 @@
                             }
                         }
                     },
-                    "503": {
-                        "description": "SMTP unavailable",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
                     "202": {
                         "description": "Accepted",
                         "content": {
@@ -661,7 +651,7 @@
                 "tags": [
                     "Authentication"
                 ],
-                "summary": "Register a USER and send an email verification code",
+                "summary": "Register a USER and queue an email verification code",
                 "operationId": "register",
                 "requestBody": {
                     "content": {
@@ -676,16 +666,6 @@
                 "responses": {
                     "409": {
                         "description": "Email already registered",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "503": {
-                        "description": "SMTP unavailable; account remains pending",
                         "content": {
                             "*/*": {
                                 "schema": {

@@ -5,6 +5,7 @@ import com.example.busbooking.business.port.notification.EmailVerificationSender
 import com.example.busbooking.business.port.repository.UserRepository;
 import com.example.busbooking.business.port.security.TokenProvider;
 import com.example.busbooking.business.service.AuthService;
+import com.example.busbooking.business.service.EmailOutboxDispatcher;
 import com.example.busbooking.business.service.EmailVerificationService;
 import com.example.busbooking.domain.enums.RoleName;
 import com.example.busbooking.domain.exception.InvalidCredentialsException;
@@ -36,6 +37,7 @@ class JwtAuthIntegrationTest {
     @Autowired private CurrentUserLoader loader;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ApplicationContext context;
+    @Autowired private EmailOutboxDispatcher outbox;
     @MockitoBean private EmailVerificationSender sender;
     private final AtomicReference<String> otp = new AtomicReference<>();
 
@@ -59,6 +61,7 @@ class JwtAuthIntegrationTest {
         var registered = auth.register(registration());
         assertThat(registered.emailVerified()).isFalse();
         assertThatThrownBy(() -> auth.login(login())).isInstanceOf(InvalidCredentialsException.class);
+        outbox.dispatchDue();
         verification.verify(new VerifyEmailCommand(EMAIL, otp.get()));
         var result = auth.login(login());
         assertThat(tokenProvider).isSameAs(jwt);
@@ -116,6 +119,7 @@ class JwtAuthIntegrationTest {
 
     private String verifiedToken() {
         auth.register(registration());
+        outbox.dispatchDue();
         verification.verify(new VerifyEmailCommand(EMAIL, otp.get()));
         return auth.login(login()).token().value();
     }

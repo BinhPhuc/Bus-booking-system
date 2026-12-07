@@ -27,15 +27,16 @@ public class EmailVerificationRepositoryAdapter implements EmailVerificationRepo
 
     @Override
     @Transactional
-    public User createPending(User user, String digest, Instant now, Instant expiresAt) {
+    public User createPending(User user, Instant now, Instant expiresAt) {
         if (user.getId() != null || user.isEmailVerified()) {
             throw new IllegalArgumentException("A new unverified user is required");
         }
         User saved = users.save(user);
         jdbc.update("""
-                INSERT INTO email_verifications(user_id, code_hash, sent_at, expires_at)
-                VALUES (?, ?, ?, ?)
-                """, saved.getId(), digest, Timestamp.from(now), Timestamp.from(expiresAt));
+                INSERT INTO email_verifications(user_id, sent_at, expires_at)
+                VALUES (?, ?, ?)
+                """, saved.getId(), Timestamp.from(now), Timestamp.from(expiresAt));
+        enqueue(saved.getId(), now);
         return saved;
     }
 
@@ -61,7 +62,7 @@ public class EmailVerificationRepositoryAdapter implements EmailVerificationRepo
 
     @Override
     @Transactional
-    public ResendResult replace(String email, String digest, Instant now, Instant expiresAt, Duration cooldown) {
+    public ResendResult replace(String email, Instant now, Instant expiresAt, Duration cooldown) {
         List<Challenge> rows = lock(email);
         if (rows.isEmpty()) { return ResendResult.IGNORED; }
         Challenge challenge = rows.getFirst();
@@ -69,14 +70,25 @@ public class EmailVerificationRepositoryAdapter implements EmailVerificationRepo
         if (challenge.sentAt() != null && now.isBefore(challenge.sentAt().plus(cooldown))) {
             return ResendResult.TOO_SOON;
         }
+        // Clearing code_hash invalidates the previous code now; the worker issues the new one.
         jdbc.update("""
-                INSERT INTO email_verifications(user_id, code_hash, sent_at, expires_at)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO email_verifications(user_id, sent_at, expires_at)
+                VALUES (?, ?, ?)
                 ON CONFLICT (user_id) DO UPDATE
-                SET code_hash = EXCLUDED.code_hash, sent_at = EXCLUDED.sent_at,
+                SET code_hash = NULL, sent_at = EXCLUDED.sent_at,
                     expires_at = EXCLUDED.expires_at, failed_attempts = 0
-                """, challenge.userId(), digest, Timestamp.from(now), Timestamp.from(expiresAt));
+                """, challenge.userId(), Timestamp.from(now), Timestamp.from(expiresAt));
+        enqueue(challenge.userId(), now);
         return ResendResult.REPLACED;
+    }
+
+    private void enqueue(long userId, Instant now) {
+        jdbc.update("""
+                INSERT INTO email_outbox(user_id, attempts, next_attempt_at, created_at)
+                VALUES (?, 0, ?, ?)
+                ON CONFLICT (user_id) DO UPDATE
+                SET attempts = 0, next_attempt_at = EXCLUDED.next_attempt_at
+                """, userId, Timestamp.from(now), Timestamp.from(now));
     }
 
     private List<Challenge> lock(String email) {

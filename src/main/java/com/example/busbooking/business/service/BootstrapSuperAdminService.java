@@ -45,11 +45,8 @@ public class BootstrapSuperAdminService {
             var winner = users.findSuperAdmin();
             if (winner.isPresent() && winner.get().getEmail().equals(email)) { return Result.ALREADY_PRESENT; }
             throw new IllegalStateException("Bootstrap cannot replace a super admin or promote an existing account");
-        } catch (EmailDeliveryException unavailable) {
-            // The account/challenge already committed. Keep the application usable for resend.
-            return Result.CREATED_EMAIL_PENDING;
         }
     }
 
-    public enum Result { CREATED_VERIFICATION_SENT, ALREADY_PRESENT, CREATED_EMAIL_PENDING }
+    public enum Result { CREATED_VERIFICATION_SENT, ALREADY_PRESENT }
 }

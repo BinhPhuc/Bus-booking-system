@@ -1,7 +1,6 @@
 package com.example.busbooking.business.service;
 
 import com.example.busbooking.business.command.VerifyEmailCommand;
-import com.example.busbooking.business.port.notification.EmailVerificationSender;
 import com.example.busbooking.business.port.repository.EmailVerificationRepository;
 import com.example.busbooking.business.port.security.VerificationCodeProvider;
 import com.example.busbooking.domain.exception.InvalidVerificationCodeException;
@@ -19,25 +18,19 @@ public class EmailVerificationService {
 
     private final EmailVerificationRepository repository;
     private final VerificationCodeProvider codes;
-    private final EmailVerificationSender sender;
     private final Clock clock;
 
     public EmailVerificationService(EmailVerificationRepository repository, VerificationCodeProvider codes,
-                                    EmailVerificationSender sender, Clock clock) {
+                                    Clock clock) {
         this.repository = repository;
         this.codes = codes;
-        this.sender = sender;
         this.clock = clock;
     }
 
     public User register(User pendingUser) {
-        String code = codes.generate();
         Instant now = clock.instant();
-        Instant expiresAt = now.plus(CODE_TTL);
-        // Account and challenge commit together. SMTP runs after that transaction completes.
-        User saved = repository.createPending(pendingUser, codes.digest(pendingUser.getEmail(), code), now, expiresAt);
-        sender.send(saved.getEmail(), code, expiresAt);
-        return saved;
+        // The mail is only queued here; EmailOutboxDispatcher issues the code and sends it.
+        return repository.createPending(pendingUser, now, now.plus(CODE_TTL));
     }
 
     public void verify(VerifyEmailCommand command) {
@@ -54,14 +47,9 @@ public class EmailVerificationService {
     public void resend(String rawEmail) {
         String email = AuthInputPolicy.email(rawEmail);
         Instant now = clock.instant();
-        String code = codes.generate();
-        Instant expiresAt = now.plus(CODE_TTL);
-        var result = repository.replace(email, codes.digest(email, code), now, expiresAt, RESEND_COOLDOWN);
+        var result = repository.replace(email, now, now.plus(CODE_TTL), RESEND_COOLDOWN);
         if (result == EmailVerificationRepository.ResendResult.TOO_SOON) {
             throw new VerificationRateLimitException();
-        }
-        if (result == EmailVerificationRepository.ResendResult.REPLACED) {
-            sender.send(email, code, expiresAt);
         }
         // Unknown/verified/inactive accounts receive the same successful outward response.
     }
