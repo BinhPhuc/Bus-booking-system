@@ -9,6 +9,7 @@ import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.ActiveProfiles;
@@ -16,9 +17,11 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.*;
 
@@ -40,6 +43,7 @@ class TripBookingIntegrationTest {
     @Autowired JwtService jwt;
     @Autowired BookingService bookingService;
     @Autowired ObjectMapper json;
+    @Autowired StringRedisTemplate redis;
 
     private final String fixture = "it_" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
     private Long userId;
@@ -152,6 +156,63 @@ class TripBookingIntegrationTest {
         mvc.perform(get("/api/trips/" + (tripId + 999999)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error").value("NOT_FOUND"));
+    }
+
+    @Test
+    void tripSearchCachesEachPageAndBookingUsesCurrentSeats() throws Exception {
+        var search = get("/api/trips")
+                .param("originId", originId.toString())
+                .param("destinationId", destinationId.toString())
+                .param("departureDate", departureDate.toString())
+                .param("limit", "1");
+        String keyPrefix = "busbooking:trips:search:v1:" + originId + ":" + destinationId + ":" + departureDate;
+        String firstPageKey = keyPrefix + ":0:1";
+        String secondPageKey = keyPrefix + ":1:1";
+        try {
+            mvc.perform(search).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content[0].availableSeats").value(4));
+            assertThat(redis.getExpire(firstPageKey)).isBetween(30L, 45L);
+
+            jdbc.update("UPDATE trips SET available_seats = 1 WHERE id = ?", tripId);
+            mvc.perform(search).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content[0].availableSeats").value(4));
+            mvc.perform(get("/api/trips")
+                            .param("originId", originId.toString())
+                            .param("destinationId", destinationId.toString())
+                            .param("departureDate", departureDate.toString())
+                            .param("page", "1").param("limit", "1"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.page").value(1))
+                    .andExpect(jsonPath("$.content").isEmpty());
+            assertThat(redis.getExpire(secondPageKey)).isPositive();
+
+            mvc.perform(get("/api/trips/" + tripId)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.availableSeats").value(1));
+            mvc.perform(post("/api/bookings").header("Authorization", "Bearer " + jwt.issue(userId).value())
+                            .contentType(APPLICATION_JSON).content("""
+                                    {"tripId":%d,"passengerName":"Nguyen Van A","passengerPhone":"0901234567","quantity":2}
+                                    """.formatted(tripId)))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error").value("INSUFFICIENT_SEATS"));
+
+            redis.expireAt(firstPageKey, Instant.EPOCH);
+            mvc.perform(search).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content[0].availableSeats").value(1));
+        } finally {
+            redis.delete(List.of(firstPageKey, secondPageKey));
+        }
+    }
+
+    @Test
+    void tripSearchSkipsCachingAPageWithAnImminentDeparture() throws Exception {
+        LocalDateTime soon = LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusSeconds(25).withNano(0);
+        Long imminentTripId = insertTrip(soon, 4, "SCHEDULED");
+        String key = "busbooking:trips:search:v1:" + originId + ":null:null:0:1";
+
+        mvc.perform(get("/api/trips").param("originId", originId.toString()).param("limit", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(imminentTripId));
+        assertThat(redis.hasKey(key)).isFalse();
     }
 
     @Test

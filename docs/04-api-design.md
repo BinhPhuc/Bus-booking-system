@@ -140,6 +140,8 @@ GET /api/trips?originId=1&destinationId=2&departureDate=2026-12-15&page=1&limit=
 
 `content` chứa các `TripResponse`, sắp xếp tăng dần theo giờ khởi hành rồi theo ID chuyến. Điều kiện về trạng thái và giờ khởi hành áp dụng cả khi có `departureDate` và khi tính `totalElements`. `GET /api/trips/{tripId}` trả trực tiếp một `TripResponse`. Xem cấu trúc trường trong [OpenAPI](openapi.json).
 
+Kết quả tìm chuyến được cache trong Redis tối đa 45 giây theo bộ lọc và thông tin phân trang. Trang có chuyến khởi hành trong thời gian đó được đọc trực tiếp từ PostgreSQL. Số ghế hiển thị trong kết quả tìm chuyến có thể chậm hơn số ghế thực tế. Khi đặt vé, hệ thống kiểm tra số ghế trong PostgreSQL.
+
 ### 4.3.4. Booking
 
 | API | Ý nghĩa | Quy tắc chính |
