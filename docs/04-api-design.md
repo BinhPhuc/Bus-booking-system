@@ -61,6 +61,7 @@ Các mã HTTP thường gặp: `200` (đọc/cập nhật/hủy mềm thành cô
 | 30 | GET | `/api/admin/vehicles` | Admin Vehicle | ADMIN / SUPER_ADMIN |
 | 31 | POST | `/api/admin/vehicles` | Admin Vehicle | ADMIN / SUPER_ADMIN |
 | 32 | PUT | `/api/admin/vehicles/{vehicleId}` | Admin Vehicle | ADMIN / SUPER_ADMIN |
+| 33 | DELETE | `/api/admin/locations/{locationId}` | Admin Location | ADMIN / SUPER_ADMIN |
 
 
 ## 4.3. Hợp đồng và quy tắc nghiệp vụ chính
@@ -128,7 +129,7 @@ Content-Type: application/json
 
 | API | Bộ lọc / tham số | Ý nghĩa |
 |---|---|---|
-| `GET /api/locations` | `q` (tùy chọn) | Danh sách Location để lấy ID và tìm chuyến |
+| `GET /api/locations` | `q` (tùy chọn) | Danh sách Location để lấy ID và tìm chuyến. Redis cache danh sách không từ khóa trong 24 giờ. |
 | `GET /api/trips` | `originId`, `destinationId`, `departureDate`, `page`, `limit` (tùy chọn) | Tìm các chuyến `SCHEDULED` có giờ khởi hành sau thời điểm hiện tại theo giờ Việt Nam (`Asia/Ho_Chi_Minh`). `departureDate` là ngày địa phương theo định dạng `YYYY-MM-DD`. |
 | `GET /api/trips/{tripId}` | `tripId` | Chi tiết một chuyến xe |
 
@@ -139,6 +140,8 @@ GET /api/trips?originId=1&destinationId=2&departureDate=2026-12-15&page=1&limit=
 ```
 
 `content` chứa các `TripResponse`, sắp xếp tăng dần theo giờ khởi hành rồi theo ID chuyến. Điều kiện về trạng thái và giờ khởi hành áp dụng cả khi có `departureDate` và khi tính `totalElements`. `GET /api/trips/{tripId}` trả trực tiếp một `TripResponse`. Xem cấu trúc trường trong [OpenAPI](openapi.json).
+
+Kết quả tìm chuyến được cache trong Redis tối đa 45 giây theo bộ lọc và thông tin phân trang. Trang có chuyến khởi hành trong thời gian đó được đọc trực tiếp từ PostgreSQL. Số ghế hiển thị trong kết quả tìm chuyến có thể chậm hơn số ghế thực tế. Khi đặt vé, hệ thống kiểm tra số ghế trong PostgreSQL.
 
 ### 4.3.4. Booking
 
@@ -216,8 +219,9 @@ Ví dụ tạo/cập nhật Trip:
 | `GET /api/admin/locations` | Tùy chọn `q`; tìm trên tên/tỉnh/địa chỉ |
 | `POST /api/admin/locations` | Tạo mới với `name`, `province`, `address`; trả `201` |
 | `PUT /api/admin/locations/{locationId}` | Cập nhật đầy đủ `name`, `province`, `address` |
+| `DELETE /api/admin/locations/{locationId}` | Trả `204` khi xóa, `404` nếu không tìm thấy, `409 LOCATION_IN_USE` nếu có tuyến tham chiếu |
 
-Chuỗi được trim/gộp khoảng trắng, bộ ba `(name, province, address)` là duy nhất không phân biệt hoa/thường. Location đã có Route tham chiếu vẫn giữ nguyên ID khi sửa. Pha 1 không có DELETE Location hoặc status ACTIVE/INACTIVE cho Location.
+Chuỗi được trim/gộp khoảng trắng, bộ ba `(name, province, address)` là duy nhất không phân biệt hoa/thường. Location đã có Route tham chiếu vẫn giữ nguyên ID khi sửa. Cache danh sách công khai bị xóa sau khi giao dịch thêm, sửa hoặc xóa địa điểm được commit.
 
 ### 4.3.8. Admin Operator
 

@@ -10,4 +10,5 @@ public interface LocationRepository {
     Optional<Location> findById(Long id);
     boolean existsByIdentity(String name, String province, String address, Long excludedId);
     Location save(Location location);
+    boolean deleteById(Long id);
 }

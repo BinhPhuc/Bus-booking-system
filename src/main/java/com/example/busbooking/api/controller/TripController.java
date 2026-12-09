@@ -1,5 +1,6 @@
 package com.example.busbooking.api.controller;
 
+import com.example.busbooking.api.cache.TripSearchCache;
 import com.example.busbooking.api.dto.PageResponse;
 import com.example.busbooking.api.dto.trip.TripResponse;
 import com.example.busbooking.api.mapper.TripDtoMapper;
@@ -17,12 +18,15 @@ public class TripController {
 
     private final TripService tripService;
     private final TripDtoMapper tripDtoMapper;
+    private final TripSearchCache tripSearchCache;
 
     public TripController(
             TripService tripService,
-            TripDtoMapper tripDtoMapper) {
+            TripDtoMapper tripDtoMapper,
+            TripSearchCache tripSearchCache) {
         this.tripService = tripService;
         this.tripDtoMapper = tripDtoMapper;
+        this.tripSearchCache = tripSearchCache;
     }
 
     @GetMapping
@@ -35,9 +39,11 @@ public class TripController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int limit) {
 
-        return PageResponse.from(tripService
-                .searchTrips(originId, destinationId, departureDate, PageResponse.request(page, limit))
-                .map(tripDtoMapper::toResponse));
+        var requestedPage = PageResponse.request(page, limit);
+        return tripSearchCache.get(originId, destinationId, departureDate, requestedPage,
+                () -> PageResponse.from(tripService
+                        .searchTrips(originId, destinationId, departureDate, requestedPage)
+                        .map(tripDtoMapper::toResponse)));
     }
 
     @GetMapping("/{tripId}")

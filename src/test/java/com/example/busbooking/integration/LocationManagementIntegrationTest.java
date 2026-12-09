@@ -1,16 +1,22 @@
 package com.example.busbooking.integration;
 
+import com.example.busbooking.data.cache.LocationListCache;
+import com.example.busbooking.domain.model.Location;
 import com.example.busbooking.security.JwtService;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -19,9 +25,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class LocationManagementIntegrationTest {
+    private static final String LOCATION_LIST_KEY = "busbooking:locations:list:v1";
+
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired JwtService jwt;
+    @Autowired StringRedisTemplate redis;
+    @Autowired LocationListCache listCache;
     String suffix;
     Long admin;
     Long user;
@@ -90,16 +100,80 @@ class LocationManagementIntegrationTest {
         mvc.perform(put("/api/admin/locations/999999999").header("Authorization", token(admin))
                         .contentType(APPLICATION_JSON).content(body("Missing", "Province", "Address")))
                 .andExpect(status().isNotFound());
+
+        mvc.perform(delete("/api/admin/locations/" + origin).header("Authorization", token(admin)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("LOCATION_IN_USE"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM locations WHERE id = ?", Integer.class, origin)).isOne();
     }
 
     @Test void adminEndpointsEnforceRolesAndStrictJson() throws Exception {
         mvc.perform(get("/api/admin/locations")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/admin/locations").header("Authorization", token(user))).andExpect(status().isForbidden());
         mvc.perform(get("/api/admin/locations").header("Authorization", token(admin))).andExpect(status().isOk());
+        mvc.perform(delete("/api/admin/locations/1").header("Authorization", token(user)))
+                .andExpect(status().isForbidden());
         mvc.perform(post("/api/admin/locations").header("Authorization", token(admin))
                         .contentType(APPLICATION_JSON)
                         .content(body("Strict " + suffix, "Province", "Address").replace("}", ",\"status\":\"ACTIVE\"}")))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test void unfilteredListUsesRedisAndRefreshesAfterEachAdminChange() throws Exception {
+        String directInsert = "Uncached " + suffix;
+        String created = "Created " + suffix;
+        String updated = "Updated " + suffix;
+        redis.delete(LOCATION_LIST_KEY);
+        try {
+            mvc.perform(get("/api/locations")).andExpect(status().isOk());
+            assertThat(redis.getExpire(LOCATION_LIST_KEY, TimeUnit.HOURS)).isBetween(23L, 24L);
+            insertLocation(directInsert);
+            mvc.perform(get("/api/locations").param("q", " "))
+                    .andExpect(jsonPath("$[*].name", not(hasItem(directInsert))));
+            mvc.perform(get("/api/locations").param("q", suffix))
+                    .andExpect(jsonPath("$[*].name", hasItem(directInsert)));
+
+            String locationUrl = mvc.perform(post("/api/admin/locations").header("Authorization", token(admin))
+                            .contentType(APPLICATION_JSON).content(body(created, "Province", "Address")))
+                    .andExpect(status().isCreated()).andReturn().getResponse().getHeader("Location");
+            mvc.perform(get("/api/locations"))
+                    .andExpect(jsonPath("$[*].name", hasItem(created)))
+                    .andExpect(jsonPath("$[*].name", hasItem(directInsert)));
+
+            mvc.perform(put(locationUrl).header("Authorization", token(admin))
+                            .contentType(APPLICATION_JSON).content(body(updated, "Province", "Address")))
+                    .andExpect(status().isOk());
+            mvc.perform(get("/api/locations"))
+                    .andExpect(jsonPath("$[*].name", hasItem(updated)))
+                    .andExpect(jsonPath("$[*].name", not(hasItem(created))));
+
+            mvc.perform(delete(locationUrl).header("Authorization", token(admin)))
+                    .andExpect(status().isNoContent());
+            mvc.perform(get("/api/locations"))
+                    .andExpect(jsonPath("$[*].name", not(hasItem(updated))));
+            String cached = redis.opsForValue().get(LOCATION_LIST_KEY);
+            mvc.perform(delete(locationUrl).header("Authorization", token(admin)))
+                    .andExpect(status().isNotFound());
+            assertThat(redis.opsForValue().get(LOCATION_LIST_KEY)).isEqualTo(cached);
+        } finally {
+            redis.delete(LOCATION_LIST_KEY);
+        }
+    }
+
+    @Test void invalidationPreventsAnOlderReadFromRestoringTheCache() {
+        List<Location> stale = List.of(new Location(1L, "Stale", "Province", "Address"));
+        List<Location> current = List.of(new Location(2L, "Current", "Province", "Address"));
+        redis.delete(LOCATION_LIST_KEY);
+        try {
+            assertThat(listCache.get(() -> {
+                listCache.invalidateAfterCommit();
+                return stale;
+            })).isEqualTo(stale);
+            assertThat(listCache.get(() -> current)).isEqualTo(current);
+            assertThat(listCache.get(() -> stale)).isEqualTo(current);
+        } finally {
+            redis.delete(LOCATION_LIST_KEY);
+        }
     }
 
     @Test void concurrentDuplicateCreatesAllowExactlyOneLocation() throws Exception {

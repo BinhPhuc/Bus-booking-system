@@ -4,10 +4,13 @@ import com.example.busbooking.data.entity.LocationEntity;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 public interface SpringDataLocationRepository extends JpaRepository<LocationEntity, Long> {
+    @Transactional(readOnly = true)
     @Query(value = """
             SELECT * FROM locations
             WHERE :query = ''
@@ -38,4 +41,8 @@ public interface SpringDataLocationRepository extends JpaRepository<LocationEnti
                                      @Param("province") String province,
                                      @Param("address") String address,
                                      @Param("excludedId") Long excludedId);
+
+    @Modifying
+    @Query("delete from LocationEntity location where location.id = :id")
+    int deleteLocationById(@Param("id") Long id);
 }

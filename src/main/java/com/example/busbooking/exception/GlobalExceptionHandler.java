@@ -32,6 +32,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return reply(request, 409, "LOCATION_ALREADY_EXISTS", "Location already exists", Map.of(), new HttpHeaders());
     }
 
+    @ExceptionHandler(LocationInUseException.class)
+    public ResponseEntity<Object> locationInUse(LocationInUseException error, WebRequest request) {
+        return reply(request, 409, "LOCATION_IN_USE", error.getMessage(), Map.of(), new HttpHeaders());
+    }
+
     @ExceptionHandler(DuplicateOperatorException.class)
     public ResponseEntity<Object> duplicateOperator(WebRequest request) {
         return reply(request, 409, "OPERATOR_ALREADY_EXISTS", "Operator name or email already exists", Map.of(), new HttpHeaders());

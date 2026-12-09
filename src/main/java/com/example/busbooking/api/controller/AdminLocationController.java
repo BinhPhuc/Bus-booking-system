@@ -8,6 +8,7 @@ import com.example.busbooking.business.service.LocationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import java.net.URI;
@@ -46,5 +47,12 @@ public class AdminLocationController {
     public LocationResponse update(@PathVariable Long locationId,
                                    @Valid @RequestBody LocationRequest request) {
         return mapper.toResponse(service.update(locationId, request.toCommand()));
+    }
+
+    @DeleteMapping("/{locationId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Delete a location that is not referenced by any route")
+    public void delete(@PathVariable Long locationId) {
+        service.delete(locationId);
     }
 }

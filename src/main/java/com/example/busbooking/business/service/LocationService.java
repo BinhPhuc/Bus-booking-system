@@ -19,7 +19,6 @@ public class LocationService {
         this.locations = locations;
     }
 
-    @Transactional(readOnly = true)
     public Page<Location> search(String query, Pageable pageable) {
         String normalizedQuery = normalizeQuery(query);
         return locations.search(normalizedQuery, pageable);
@@ -42,6 +41,13 @@ public class LocationService {
         Location location = normalize(command, locationId);
         requireUnique(location, locationId);
         return locations.save(location);
+    }
+
+    @Transactional
+    public void delete(Long locationId) {
+        if (locationId == null || locationId <= 0 || !locations.deleteById(locationId)) {
+            throw new ResourceNotFoundException("Location not found with id: " + locationId);
+        }
     }
 
     private void requireUnique(Location location, Long excludedId) {
