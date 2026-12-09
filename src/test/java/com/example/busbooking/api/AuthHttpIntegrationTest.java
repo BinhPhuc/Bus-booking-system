@@ -2,6 +2,7 @@ package com.example.busbooking.api;
 
 import com.example.busbooking.business.port.notification.EmailVerificationSender;
 import com.example.busbooking.business.service.AuthService;
+import com.example.busbooking.business.service.EmailOutboxDispatcher;
 import com.example.busbooking.data.adapter.UserRepositoryAdapter;
 import com.example.busbooking.domain.exception.EmailDeliveryException;
 import com.example.busbooking.security.*;
@@ -49,6 +50,7 @@ class AuthHttpIntegrationTest {
     @Autowired JwtProperties jwtProperties;
     @Autowired FilterChainProxy securityChain;
     @Autowired ApplicationContext context;
+    @Autowired EmailOutboxDispatcher outbox;
     @MockitoBean EmailVerificationSender sender;
     @MockitoSpyBean UserRepositoryAdapter users;
     @MockitoSpyBean AuthService auth;
@@ -77,7 +79,7 @@ class AuthHttpIntegrationTest {
         assertThat(registered.getRequest().getSession(false)).isNull();
         postJson("/api/auth/login", loginBody()).andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value("UNAUTHORIZED"));
-        postJson("/api/auth/verify-email", Map.of("email", EMAIL, "code", otp.get()))
+        postJson("/api/auth/verify-email", Map.of("email", EMAIL, "code", deliveredOtp()))
                 .andExpect(status().isNoContent()).andExpect(content().string(""));
         var login = postJson("/api/auth/login", loginBody()).andExpect(status().isOk())
                 .andExpect(jsonPath("$.tokenType").value("Bearer"))
@@ -92,7 +94,7 @@ class AuthHttpIntegrationTest {
                 .andExpect(header().doesNotExist("Set-Cookie")).andReturn();
         assertThat(me.getRequest().getSession(false)).isNull();
         assertThat(jwt.verify(token).userId()).isPositive();
-        postJson("/api/auth/verify-email", Map.of("email", EMAIL, "code", otp.get()))
+        postJson("/api/auth/verify-email", Map.of("email", EMAIL, "code", deliveredOtp()))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("INVALID_VERIFICATION_CODE"));
     }
 
@@ -119,7 +121,7 @@ class AuthHttpIntegrationTest {
         var body = changed("email", " HTTP.PHASE3.HOANG@EXAMPLE.COM ");
         body.put("password", "ắ".repeat(24));
         postJson("/api/auth/register", body).andExpect(status().isCreated());
-        postJson("/api/auth/verify-email", Map.of("email", EMAIL, "code", otp.get())).andExpect(status().isNoContent());
+        postJson("/api/auth/verify-email", Map.of("email", EMAIL, "code", deliveredOtp())).andExpect(status().isNoContent());
         postJson("/api/auth/login", Map.of("email", EMAIL, "password", "ắ".repeat(24))).andExpect(status().isOk());
     }
 
@@ -156,13 +158,14 @@ class AuthHttpIntegrationTest {
                     .containsExactlyInAnyOrder(201, 409);
         } finally { executor.shutdownNow(); executor.awaitTermination(5, TimeUnit.SECONDS); }
         assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE email = ?", Long.class, EMAIL)).isEqualTo(1L);
+        outbox.dispatchDue();
         verify(sender, times(1)).send(eq(EMAIL), anyString(), any());
     }
 
     @Test
     void otpFailureCountCooldownAndResendAreExposedCorrectly() throws Exception {
         register().andExpect(status().isCreated());
-        String correct = otp.get();
+        String correct = deliveredOtp();
         String wrong = correct.equals("000000") ? "111111" : "000000";
         for (int i = 0; i < 5; i++) {
             postJson("/api/auth/verify-email", Map.of("email", EMAIL, "code", wrong))
@@ -173,7 +176,7 @@ class AuthHttpIntegrationTest {
                 .andExpect(header().string("Retry-After", "60"));
         jdbc.update("UPDATE email_verifications SET sent_at = sent_at - INTERVAL '61 seconds' WHERE user_id = (SELECT id FROM users WHERE email = ?)", EMAIL);
         postJson("/api/auth/resend-verification", Map.of("email", EMAIL)).andExpect(status().isAccepted());
-        postJson("/api/auth/verify-email", Map.of("email", EMAIL, "code", otp.get())).andExpect(status().isNoContent());
+        postJson("/api/auth/verify-email", Map.of("email", EMAIL, "code", deliveredOtp())).andExpect(status().isNoContent());
         postJson("/api/auth/resend-verification", Map.of("email", "http.phase3.missing@example.com"))
                 .andExpect(status().isAccepted()).andExpect(jsonPath("$.message").exists());
     }
@@ -181,16 +184,18 @@ class AuthHttpIntegrationTest {
     @Test
     void expiredOtpIsRejectedAndSmtpFailureLeavesARecoverableAccount() throws Exception {
         doThrow(new EmailDeliveryException()).when(sender).send(anyString(), anyString(), any());
-        register().andExpect(status().isServiceUnavailable())
-                .andExpect(jsonPath("$.error").value("EMAIL_DELIVERY_UNAVAILABLE"));
+        // Registration no longer depends on the mail server; the mail stays queued.
+        register().andExpect(status().isCreated());
+        assertThat(outbox.dispatchDue().failed()).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT email_verified FROM users WHERE email = ?", Boolean.class, EMAIL)).isFalse();
         postJson("/api/auth/login", loginBody()).andExpect(status().isUnauthorized());
         doAnswer(invocation -> { otp.set(invocation.getArgument(1)); return null; })
                 .when(sender).send(anyString(), anyString(), any());
         jdbc.update("UPDATE email_verifications SET sent_at = sent_at - INTERVAL '11 minutes', expires_at = expires_at - INTERVAL '11 minutes' WHERE user_id = (SELECT id FROM users WHERE email = ?)", EMAIL);
         postJson("/api/auth/resend-verification", Map.of("email", EMAIL)).andExpect(status().isAccepted());
+        String code = deliveredOtp();
         jdbc.update("UPDATE email_verifications SET sent_at = sent_at - INTERVAL '11 minutes', expires_at = expires_at - INTERVAL '11 minutes' WHERE user_id = (SELECT id FROM users WHERE email = ?)", EMAIL);
-        postJson("/api/auth/verify-email", Map.of("email", EMAIL, "code", otp.get()))
+        postJson("/api/auth/verify-email", Map.of("email", EMAIL, "code", code))
                 .andExpect(status().isBadRequest());
     }
 
@@ -309,6 +314,8 @@ class AuthHttpIntegrationTest {
         mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
     }
 
+    // Mail is queued by the request; the test runs the outbox instead of the background worker.
+    private String deliveredOtp() { outbox.dispatchDue(); return otp.get(); }
     private ResultActions register() throws Exception { return postJson("/api/auth/register", registrationBody()); }
     private ResultActions me(String token) throws Exception { return mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token)); }
     private ResultActions postJson(String path, Object body) throws Exception {
@@ -319,7 +326,7 @@ class AuthHttpIntegrationTest {
     }
     private String verifiedToken() throws Exception {
         register().andExpect(status().isCreated());
-        postJson("/api/auth/verify-email", Map.of("email", EMAIL, "code", otp.get())).andExpect(status().isNoContent());
+        postJson("/api/auth/verify-email", Map.of("email", EMAIL, "code", deliveredOtp())).andExpect(status().isNoContent());
         var result = postJson("/api/auth/login", loginBody()).andExpect(status().isOk()).andReturn();
         return json.readTree(result.getResponse().getContentAsString()).get("token").asString();
     }

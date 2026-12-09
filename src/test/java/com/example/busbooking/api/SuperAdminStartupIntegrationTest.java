@@ -34,6 +34,7 @@ class SuperAdminStartupIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
+    @Autowired com.example.busbooking.business.service.EmailOutboxDispatcher outbox;
     @MockitoBean EmailVerificationSender sender;
 
     @AfterEach
@@ -45,6 +46,7 @@ class SuperAdminStartupIntegrationTest {
         assertThat(root.getEmail()).isEqualTo("startup.phase4.root@example.com");
         assertThat(root.getRole().getName()).isEqualTo(RoleName.SUPER_ADMIN);
         assertThat(root.isEmailVerified()).isFalse();
+        outbox.dispatchDue();
         var code = ArgumentCaptor.forClass(String.class);
         verify(sender).send(eq(root.getEmail()), code.capture(), any());
         byte[] login = json.writeValueAsBytes(Map.of("email", root.getEmail(), "password", "StartupPassword123"));

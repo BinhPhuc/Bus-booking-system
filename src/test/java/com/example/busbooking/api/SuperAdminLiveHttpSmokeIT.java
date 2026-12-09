@@ -15,7 +15,8 @@ import static org.assertj.core.api.Assertions.*;
 
 // Opt-in. PostgreSQL test + Mailpit are required; credentials below are disposable test fixtures.
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-        "server.address=127.0.0.1", "spring.mail.host=127.0.0.1", "auth.bootstrap-super-admin.enabled=true",
+        "server.address=127.0.0.1", "spring.mail.host=127.0.0.1",
+        "email.outbox.worker-enabled=true", "email.outbox.poll-interval-ms=100", "auth.bootstrap-super-admin.enabled=true",
         "auth.bootstrap-super-admin.password=SmokeRootPassword123",
         "auth.bootstrap-super-admin.full-name=Root Smoke", "auth.bootstrap-super-admin.phone=0901234567"})
 @ActiveProfiles("test")
@@ -58,20 +59,27 @@ class SuperAdminLiveHttpSmokeIT {
         }
     }
 
-    private void verify(HttpClient client, String email) throws Exception {
-        var inbox = client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:8025/api/v1/messages"))
-                .timeout(Duration.ofSeconds(5)).GET().build(), HttpResponse.BodyHandlers.ofString());
-        assertThat(inbox.statusCode()).isEqualTo(200);
-        String code = null;
-        for (var message : json.readTree(inbox.body()).get("messages")) {
-            for (var recipient : message.get("To")) {
-                if (email.equals(recipient.get("Address").asString())) {
-                    var matcher = Pattern.compile("(?<![0-9])[0-9]{6}(?![0-9])").matcher(message.get("Snippet").asString());
-                    if (matcher.find()) { code = matcher.group(); }
+    // The outbox worker sends the mail shortly after the request returns, so poll the inbox.
+    private String otpFromMailpit(HttpClient client, String email) {
+        return org.awaitility.Awaitility.await().atMost(Duration.ofSeconds(10)).until(() -> {
+            var inbox = client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:8025/api/v1/messages"))
+                    .timeout(Duration.ofSeconds(5)).GET().build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(inbox.statusCode()).isEqualTo(200);
+            String code = null;
+            for (var message : json.readTree(inbox.body()).get("messages")) {
+                for (var recipient : message.get("To")) {
+                    if (email.equals(recipient.get("Address").asString())) {
+                        var matcher = Pattern.compile("(?<![0-9])[0-9]{6}(?![0-9])").matcher(message.get("Snippet").asString());
+                        if (matcher.find()) { code = matcher.group(); }
+                    }
                 }
             }
-        }
-        assertThat(code).as("OTP delivered to Mailpit").isNotNull();
+            return code;
+        }, Objects::nonNull);
+    }
+
+    private void verify(HttpClient client, String email) throws Exception {
+        String code = otpFromMailpit(client, email);
         assertThat(post(client, "/api/auth/verify-email", Map.of("email", email, "code", code)).statusCode()).isEqualTo(204);
     }
 

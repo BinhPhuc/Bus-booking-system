@@ -22,7 +22,7 @@ class BootstrapSuperAdminConfigTest {
     void enabledBootstrapRunsWithoutAnyProfileAndPropertiesNeverPrintPassword() throws Exception {
         var props = new BootstrapSuperAdminProperties(); props.setEnabled(true);
         props.setEmail("root@example.com"); props.setFullName("Root"); props.setPhone("0901234567"); props.setPassword("SecretPassword123");
-        when(service.bootstrap(any())).thenReturn(BootstrapSuperAdminService.Result.CREATED_EMAIL_PENDING);
+        when(service.bootstrap(any())).thenReturn(BootstrapSuperAdminService.Result.CREATED_VERIFICATION_SENT);
         config.superAdminBootstrapRunner(props, service).run(new DefaultApplicationArguments());
         verify(service).bootstrap(new RegisterCommand("Root", "root@example.com", "SecretPassword123", "0901234567"));
         assertThat(props.toString()).doesNotContain("SecretPassword123");

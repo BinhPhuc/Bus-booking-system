@@ -116,9 +116,15 @@ Không có chuyến nào bị bán vượt ghế.
 
 **Vấn đề:** đăng ký phải chờ gửi mail xong mới trả kết quả. Khi mail server treo, mỗi lượt đăng ký chờ 5 giây rồi báo lỗi, dù tài khoản đã được tạo.
 
-**Xử lý:** ghi yêu cầu gửi mail vào một bảng trong database (mẫu outbox); một tiến trình nền gửi mail và tự thử lại khi lỗi.
+**Xử lý:**
 
-**Kết quả mong đợi:** đăng ký trả kết quả ngay, không phụ thuộc mail server.
+- Đăng ký và gửi lại mã chỉ ghi yêu cầu gửi mail vào bảng `email_outbox` (migration V19), cùng transaction với việc tạo tài khoản.
+- Mỗi instance có một tiến trình nền gửi mail. Hai instance không gửi trùng một mail.
+- Gửi lỗi thì thử lại sau 30 giây, 1 phút, 2 phút, 4 phút. Hết 5 lần thì bỏ; người dùng bấm gửi lại mã để xếp hàng lại.
+- Mỗi giây một instance gửi tối đa 50 mail, để không vượt hạn mức của mail server.
+- Mã OTP không được lưu ở đâu: tiến trình nền sinh mã ngay trước khi gửi.
+
+**Kết quả mong đợi:** đăng ký trả kết quả ngay, không phụ thuộc mail server. Mail server chạy lại thì các mail đang chờ được gửi bù.
 
 ### B2. Mỗi request có đăng nhập đều truy vấn bảng users
 
@@ -152,7 +158,7 @@ PostgreSQL vẫn là một instance duy nhất; bản sao hoặc dự phòng cho
 | 4 | Phân trang và index | A1 | |
 | 5 | Redis, cache API đọc | A2 | |
 | 6 | Thời hạn chờ khóa, pool, giới hạn đặt vé đồng thời, idempotency | A3, A4 | |
-| 7 | Outbox cho email | B1 | |
+| 7 | Outbox cho email | B1 | Đã xong, chưa đo lại bằng notebook |
 | 8 | Rate limiter dùng Redis | A6 | |
 | 9 | nginx, 2 instance, health check | A7 | |
 | 10 | CI, test ArchUnit, Grafana, log | A5, A7, B3 | |

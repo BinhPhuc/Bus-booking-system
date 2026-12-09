@@ -104,12 +104,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return reply(request, 429, "RATE_LIMITED", "Please wait before requesting another code", Map.of(), headers);
     }
 
-    @ExceptionHandler(EmailDeliveryException.class)
-    public ResponseEntity<Object> delivery(WebRequest request) {
-        return reply(request, 503, "EMAIL_DELIVERY_UNAVAILABLE",
-                "Account is pending verification; request another code later", Map.of(), new HttpHeaders());
-    }
-
     @ExceptionHandler(ForbiddenOperationException.class)
     public ResponseEntity<Object> forbidden(WebRequest request) {
         return reply(request, 403, "FORBIDDEN", "You do not have permission to perform this operation", Map.of(), new HttpHeaders());

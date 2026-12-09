@@ -6,10 +6,12 @@ import java.time.Clock;
 import java.time.Instant;
 
 public interface EmailVerificationRepository {
-    User createPending(User user, String digest, Instant now, Instant expiresAt);
+    // Account, challenge (without a code yet) and the outbox request commit together.
+    User createPending(User user, Instant now, Instant expiresAt);
     // Read the clock after acquiring the account lock, not before waiting for it.
     boolean verify(String email, String digest, Clock clock, int maxAttempts);
-    ResendResult replace(String email, String digest, Instant now, Instant expiresAt, Duration cooldown);
+    // Invalidates the current code and queues a new delivery.
+    ResendResult replace(String email, Instant now, Instant expiresAt, Duration cooldown);
 
     enum ResendResult { REPLACED, IGNORED, TOO_SOON }
 }
