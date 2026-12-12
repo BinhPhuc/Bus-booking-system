@@ -1,8 +1,8 @@
 package com.example.busbooking.service;
 
-import com.example.busbooking.business.port.notification.EmailVerificationSender;
-import com.example.busbooking.business.port.repository.EmailOutboxRepository;
-import com.example.busbooking.business.port.security.VerificationCodeProvider;
+import com.example.busbooking.notification.SmtpEmailVerificationSender;
+import com.example.busbooking.repository.EmailOutboxRepository;
+import com.example.busbooking.security.HmacVerificationCodeProvider;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -16,15 +16,15 @@ public class EmailOutboxDispatcher {
     private static final Duration MAX_RETRY_DELAY = Duration.ofMinutes(10);
 
     private final EmailOutboxRepository outbox;
-    private final VerificationCodeProvider codes;
-    private final EmailVerificationSender sender;
+    private final HmacVerificationCodeProvider codes;
+    private final SmtpEmailVerificationSender sender;
     private final Clock clock;
     private final int batchSize;
     private final int maxAttempts;
     private final Duration retryBaseDelay;
 
-    public EmailOutboxDispatcher(EmailOutboxRepository outbox, VerificationCodeProvider codes,
-                                 EmailVerificationSender sender, Clock clock,
+    public EmailOutboxDispatcher(EmailOutboxRepository outbox, HmacVerificationCodeProvider codes,
+                                 SmtpEmailVerificationSender sender, Clock clock,
                                  int batchSize, int maxAttempts, Duration retryBaseDelay) {
         if (batchSize < 1 || maxAttempts < 1 || retryBaseDelay.isNegative() || retryBaseDelay.isZero()) {
             throw new IllegalArgumentException("Email outbox settings must be positive");

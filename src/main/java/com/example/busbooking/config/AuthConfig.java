@@ -1,6 +1,6 @@
 package com.example.busbooking.config;
 
-import com.example.busbooking.business.port.repository.UserRepository;
+import com.example.busbooking.repository.UserRepository;
 import com.example.busbooking.security.CurrentUserLoader;
 import com.example.busbooking.security.JwtService;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;

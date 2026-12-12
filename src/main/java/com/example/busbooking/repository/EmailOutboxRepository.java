@@ -1,8 +1,7 @@
-package com.example.busbooking.data.adapter;
+package com.example.busbooking.repository;
 
-import com.example.busbooking.business.port.repository.EmailOutboxRepository;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
@@ -12,15 +11,23 @@ import java.util.Optional;
 import java.util.function.IntFunction;
 import java.util.function.UnaryOperator;
 
-@Component
-public class EmailOutboxRepositoryAdapter implements EmailOutboxRepository {
+@Repository
+public class EmailOutboxRepository {
     private final JdbcTemplate jdbc;
 
-    public EmailOutboxRepositoryAdapter(JdbcTemplate jdbc) {
+    public EmailOutboxRepository(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
 
-    @Override
+    public void enqueue(long userId, Instant now) {
+        jdbc.update("""
+                INSERT INTO email_outbox(user_id, attempts, next_attempt_at, created_at)
+                VALUES (?, 0, ?, ?)
+                ON CONFLICT (user_id) DO UPDATE
+                SET attempts = 0, next_attempt_at = EXCLUDED.next_attempt_at
+                """, userId, Timestamp.from(now), Timestamp.from(now));
+    }
+
     @Transactional
     public Optional<Claim> claimNext(Instant now, int maxAttempts, IntFunction<Duration> retryDelay) {
         // SKIP LOCKED: two instances polling at once never take the same request.
@@ -39,7 +46,6 @@ public class EmailOutboxRepositoryAdapter implements EmailOutboxRepository {
         return Optional.of(claim);
     }
 
-    @Override
     @Transactional
     public Optional<String> issueCode(long userId, UnaryOperator<String> digestForEmail, Instant expiresAt) {
         var accounts = jdbc.query("SELECT email, email_verified, status FROM users WHERE id = ? FOR UPDATE",
@@ -55,17 +61,16 @@ public class EmailOutboxRepositoryAdapter implements EmailOutboxRepository {
         return issued == 1 ? Optional.of(account.email()) : Optional.empty();
     }
 
-    @Override
     public void complete(Claim claim) {
         // A resend resets attempts to 0; that newer request must stay queued.
         jdbc.update("DELETE FROM email_outbox WHERE user_id = ? AND attempts = ?", claim.userId(), claim.attempt());
     }
 
-    @Override
     public int discardExhausted(Instant now, int maxAttempts) {
         return jdbc.update("DELETE FROM email_outbox WHERE attempts >= ? AND next_attempt_at <= ?",
                 maxAttempts, Timestamp.from(now));
     }
 
+    public record Claim(long userId, int attempt) {}
     private record Account(String email, boolean verified, boolean active) { }
 }

@@ -1,6 +1,6 @@
 package com.example.busbooking.notification;
 
-import com.example.busbooking.business.port.notification.EmailVerificationSender;
+import com.example.busbooking.notification.SmtpEmailVerificationSender;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -21,7 +21,7 @@ import static org.awaitility.Awaitility.await;
 @SpringBootTest(properties = {"spring.mail.host=127.0.0.1", "spring.mail.port=1025"})
 @ActiveProfiles("test")
 class SmtpMailpitSmokeIT {
-    @Autowired private EmailVerificationSender sender;
+    @Autowired private SmtpEmailVerificationSender sender;
     @Autowired private ObjectMapper json;
 
     @Test

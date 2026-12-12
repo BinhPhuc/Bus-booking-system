@@ -1,10 +1,10 @@
 package com.example.busbooking.filter;
 
-import com.example.busbooking.business.port.repository.UserRepository;
-import com.example.busbooking.domain.model.Role;
-import com.example.busbooking.domain.model.User;
+import com.example.busbooking.entity.RoleEntity;
+import com.example.busbooking.entity.UserEntity;
 import com.example.busbooking.enums.RoleName;
 import com.example.busbooking.enums.UserStatus;
+import com.example.busbooking.repository.UserRepository;
 import com.example.busbooking.security.AuthenticatedPrincipal;
 import com.example.busbooking.security.CurrentUserLoader;
 import com.example.busbooking.security.JwtService;
@@ -40,8 +40,8 @@ class JwtAuthenticationFilterTest {
 
     @BeforeEach
     void setupUser() {
-        when(repository.findById(42L)).thenReturn(Optional.of(new User(42L, "Hoang", "hoang@example.com",
-                "hash-fixture", "0901234567", new Role(1L, RoleName.USER), UserStatus.ACTIVE, true, null, null)));
+        when(repository.findById(42L)).thenReturn(Optional.of(new UserEntity(42L, "Hoang", "hoang@example.com",
+                "hash-fixture", "0901234567", new RoleEntity(1L, RoleName.USER), UserStatus.ACTIVE, true)));
     }
 
     @Test

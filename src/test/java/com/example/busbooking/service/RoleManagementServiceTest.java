@@ -1,15 +1,16 @@
 package com.example.busbooking.service;
 
-import com.example.busbooking.business.port.repository.RoleManagementRepository;
-import com.example.busbooking.business.port.repository.UserRepository;
-import com.example.busbooking.domain.model.Role;
-import com.example.busbooking.domain.model.User;
+import com.example.busbooking.entity.RoleEntity;
+import com.example.busbooking.entity.UserEntity;
 import com.example.busbooking.enums.RoleName;
 import com.example.busbooking.enums.UserStatus;
 import com.example.busbooking.exception.AccountNotEligibleException;
 import com.example.busbooking.exception.ForbiddenOperationException;
 import com.example.busbooking.exception.InvalidAuthInputException;
 import com.example.busbooking.exception.ResourceNotFoundException;
+import com.example.busbooking.repository.RoleManagementRepository.Account;
+import com.example.busbooking.repository.RoleManagementRepository;
+import com.example.busbooking.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import java.util.Optional;
 
@@ -23,52 +24,72 @@ class RoleManagementServiceTest {
 
     @Test
     void superAdminPromotesVerifiedActiveUserAndCanDemoteAdmin() {
-        when(users.findById(1L)).thenReturn(Optional.of(user(1L, RoleName.SUPER_ADMIN, UserStatus.ACTIVE, true)));
-        when(users.findById(2L)).thenReturn(Optional.of(user(2L, RoleName.USER, UserStatus.ACTIVE, true)));
-        when(roles.changeRole(1L, 2L, RoleName.ADMIN)).thenReturn(user(2L, RoleName.ADMIN, UserStatus.ACTIVE, true));
+        when(roles.lockAccount(1L)).thenReturn(Optional.of(new Account(true, true, RoleName.SUPER_ADMIN)));
+        when(roles.lockAccount(2L)).thenReturn(Optional.of(new Account(true, true, RoleName.USER)));
+        when(roles.updateRole(2L, RoleName.ADMIN)).thenReturn(1);
+        when(users.findById(2L)).thenReturn(Optional.of(user(2L, RoleName.ADMIN, UserStatus.ACTIVE, true)));
         assertThat(service.changeRole(1L, 2L, RoleName.ADMIN).role()).isEqualTo(RoleName.ADMIN);
-        when(users.findById(2L)).thenReturn(Optional.of(user(2L, RoleName.ADMIN, UserStatus.INACTIVE, false)));
-        when(roles.changeRole(1L, 2L, RoleName.USER)).thenReturn(user(2L, RoleName.USER, UserStatus.INACTIVE, false));
+        var order = inOrder(roles, users);
+        order.verify(roles).lockAccount(1L);
+        order.verify(roles).lockAccount(2L);
+        order.verify(roles).updateRole(2L, RoleName.ADMIN);
+        order.verify(users).findById(2L);
+
+        when(roles.lockAccount(2L)).thenReturn(Optional.of(new Account(false, false, RoleName.ADMIN)));
+        when(roles.updateRole(2L, RoleName.USER)).thenReturn(1);
+        when(users.findById(2L)).thenReturn(Optional.of(user(2L, RoleName.USER, UserStatus.INACTIVE, false)));
         assertThat(service.changeRole(1L, 2L, RoleName.USER).role()).isEqualTo(RoleName.USER);
+    }
+
+    @Test
+    void assigningTheCurrentRoleSkipsTheWrite() {
+        when(roles.lockAccount(1L)).thenReturn(Optional.of(new Account(true, true, RoleName.SUPER_ADMIN)));
+        when(roles.lockAccount(2L)).thenReturn(Optional.of(new Account(true, true, RoleName.USER)));
+        when(users.findById(2L)).thenReturn(Optional.of(user(2L, RoleName.USER, UserStatus.ACTIVE, true)));
+        assertThat(service.changeRole(1L, 2L, RoleName.USER).role()).isEqualTo(RoleName.USER);
+        verify(roles, never()).updateRole(anyLong(), any());
     }
 
     @Test
     void ordinaryAdminOrUserCannotManageRoles() {
         for (RoleName role : new RoleName[] {RoleName.USER, RoleName.ADMIN}) {
-            when(users.findById(1L)).thenReturn(Optional.of(user(1L, role, UserStatus.ACTIVE, true)));
+            when(roles.lockAccount(1L)).thenReturn(Optional.of(new Account(true, true, role)));
             assertThatThrownBy(() -> service.changeRole(1L, 2L, RoleName.ADMIN)).isInstanceOf(ForbiddenOperationException.class);
         }
-        verifyNoInteractions(roles);
+        verify(roles, never()).updateRole(anyLong(), any());
+        verifyNoInteractions(users);
     }
 
     @Test
     void cannotAssignSuperAdminOrChangeTheSuperAdminsOwnRole() {
-        var root = user(1L, RoleName.SUPER_ADMIN, UserStatus.ACTIVE, true);
-        when(users.findById(1L)).thenReturn(Optional.of(root));
+        var root = new Account(true, true, RoleName.SUPER_ADMIN);
+        when(roles.lockAccount(1L)).thenReturn(Optional.of(root));
         assertThatThrownBy(() -> service.changeRole(1L, 2L, RoleName.SUPER_ADMIN)).isInstanceOf(InvalidAuthInputException.class);
         assertThatThrownBy(() -> service.changeRole(1L, 1L, RoleName.USER)).isInstanceOf(ForbiddenOperationException.class);
-        verifyNoInteractions(roles);
+        verify(roles, never()).updateRole(anyLong(), any());
+        verifyNoInteractions(users);
     }
 
     @Test
     void promotionRequiresActiveAndVerifiedTarget() {
-        when(users.findById(1L)).thenReturn(Optional.of(user(1L, RoleName.SUPER_ADMIN, UserStatus.ACTIVE, true)));
-        for (User target : new User[] {user(2L, RoleName.USER, UserStatus.INACTIVE, true), user(2L, RoleName.USER, UserStatus.ACTIVE, false)}) {
-            when(users.findById(2L)).thenReturn(Optional.of(target));
+        when(roles.lockAccount(1L)).thenReturn(Optional.of(new Account(true, true, RoleName.SUPER_ADMIN)));
+        for (var target : new Account[] {new Account(false, true, RoleName.USER), new Account(true, false, RoleName.USER)}) {
+            when(roles.lockAccount(2L)).thenReturn(Optional.of(target));
             assertThatThrownBy(() -> service.changeRole(1L, 2L, RoleName.ADMIN)).isInstanceOf(AccountNotEligibleException.class);
         }
-        verifyNoInteractions(roles);
+        verify(roles, never()).updateRole(anyLong(), any());
+        verifyNoInteractions(users);
     }
 
     @Test
     void missingTargetAndInvalidIdAreDifferentFromInsufficientPermission() {
-        when(users.findById(1L)).thenReturn(Optional.of(user(1L, RoleName.SUPER_ADMIN, UserStatus.ACTIVE, true)));
+        when(roles.lockAccount(1L)).thenReturn(Optional.of(new Account(true, true, RoleName.SUPER_ADMIN)));
         assertThatThrownBy(() -> service.changeRole(1L, 99L, RoleName.ADMIN)).isInstanceOf(ResourceNotFoundException.class);
         assertThatThrownBy(() -> service.changeRole(1L, 0L, RoleName.ADMIN)).isInstanceOf(InvalidAuthInputException.class);
     }
 
-    private User user(Long id, RoleName role, UserStatus status, boolean verified) {
-        return new User(id, "Hoang", "u" + id + "@example.com", "hash-fixture", "0901234567",
-                new Role(1L, role), status, verified, null, null);
+    private UserEntity user(Long id, RoleName role, UserStatus status, boolean verified) {
+        return new UserEntity(id, "Hoang", "u" + id + "@example.com", "hash-fixture", "0901234567",
+                new RoleEntity(1L, role), status, verified);
     }
 }

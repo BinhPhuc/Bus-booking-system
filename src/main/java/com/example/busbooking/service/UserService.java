@@ -1,12 +1,13 @@
 package com.example.busbooking.service;
 
-import com.example.busbooking.business.port.repository.UserRepository;
 import com.example.busbooking.dto.user.request.UpdateProfileRequest;
 import com.example.busbooking.dto.user.response.UserResponse;
 import com.example.busbooking.enums.UserStatus;
 import com.example.busbooking.exception.InvalidAuthInputException;
 import com.example.busbooking.exception.InvalidCredentialsException;
+import com.example.busbooking.repository.UserRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class UserService {
@@ -24,12 +25,15 @@ public class UserService {
         return UserResponse.from(user);
     }
 
+    @Transactional
     public UserResponse updateProfile(Long userId, UpdateProfileRequest request) {
         if (request == null) { throw new InvalidAuthInputException("request", "Profile data is required"); }
         String name = AuthInputPolicy.fullName(request.fullName());
         String phone = AuthInputPolicy.phone(request.phone());
-        getProfile(userId);
-        return users.updateProfile(userId, name, phone).map(UserResponse::from)
-                .orElseThrow(InvalidCredentialsException::new);
+        if (userId == null || userId <= 0
+                || users.updateProfile(userId, name, phone, UserStatus.ACTIVE) != 1) {
+            throw new InvalidCredentialsException();
+        }
+        return getProfile(userId);
     }
 }

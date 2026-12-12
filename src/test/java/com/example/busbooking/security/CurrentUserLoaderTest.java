@@ -1,11 +1,11 @@
 package com.example.busbooking.security;
 
-import com.example.busbooking.business.port.repository.UserRepository;
-import com.example.busbooking.domain.model.Role;
-import com.example.busbooking.domain.model.User;
+import com.example.busbooking.entity.RoleEntity;
+import com.example.busbooking.entity.UserEntity;
 import com.example.busbooking.enums.RoleName;
 import com.example.busbooking.enums.UserStatus;
 import com.example.busbooking.exception.JwtAuthenticationException;
+import com.example.busbooking.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import java.util.Optional;
 
@@ -33,7 +33,7 @@ class CurrentUserLoaderTest {
     void deniesDeletedInactiveUnverifiedOrMissingRoleAccounts() {
         when(users.findById(42L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> loader.loadById(42L)).isInstanceOf(JwtAuthenticationException.class);
-        for (User invalid : new User[] {user(UserStatus.INACTIVE, true, RoleName.USER),
+        for (UserEntity invalid : new UserEntity[] {user(UserStatus.INACTIVE, true, RoleName.USER),
                 user(UserStatus.ACTIVE, false, RoleName.USER), user(UserStatus.ACTIVE, true, null)}) {
             when(users.findById(42L)).thenReturn(Optional.of(invalid));
             assertThatThrownBy(() -> loader.loadById(42L)).isInstanceOf(JwtAuthenticationException.class)
@@ -56,8 +56,8 @@ class CurrentUserLoaderTest {
                 .hasMessage("database unavailable");
     }
 
-    private User user(UserStatus status, boolean verified, RoleName role) {
-        return new User(42L, "Hoang", "hoang@example.com", "hash-fixture", "0901234567",
-                role == null ? null : new Role(1L, role), status, verified, null, null);
+    private UserEntity user(UserStatus status, boolean verified, RoleName role) {
+        return new UserEntity(42L, "Hoang", "hoang@example.com", "hash-fixture", "0901234567",
+                role == null ? null : new RoleEntity(1L, role), status, verified);
     }
 }

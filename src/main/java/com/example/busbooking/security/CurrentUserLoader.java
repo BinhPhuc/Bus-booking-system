@@ -1,8 +1,8 @@
 package com.example.busbooking.security;
 
-import com.example.busbooking.business.port.repository.UserRepository;
 import com.example.busbooking.enums.UserStatus;
 import com.example.busbooking.exception.JwtAuthenticationException;
+import com.example.busbooking.repository.UserRepository;
 
 public final class CurrentUserLoader {
     private final UserRepository users;

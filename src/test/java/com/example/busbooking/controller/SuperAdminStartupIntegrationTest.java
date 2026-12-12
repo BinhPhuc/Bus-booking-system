@@ -1,8 +1,8 @@
 package com.example.busbooking.controller;
 
-import com.example.busbooking.business.port.notification.EmailVerificationSender;
-import com.example.busbooking.business.port.repository.UserRepository;
 import com.example.busbooking.enums.RoleName;
+import com.example.busbooking.notification.SmtpEmailVerificationSender;
+import com.example.busbooking.repository.UserRepository;
 import org.junit.jupiter.api.*;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,14 +36,14 @@ class SuperAdminStartupIntegrationTest {
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired com.example.busbooking.service.EmailOutboxDispatcher outbox;
-    @MockitoBean EmailVerificationSender sender;
+    @MockitoBean SmtpEmailVerificationSender sender;
 
     @AfterEach
     void cleanup() { jdbc.update("DELETE FROM users WHERE email = 'startup.phase4.root@example.com'"); }
 
     @Test
     void explicitStartupCreatesTheOnlyRootAndStillRequiresTheEmailOtp() throws Exception {
-        var root = users.findSuperAdmin().orElseThrow();
+        var root = users.findByRoleName(RoleName.SUPER_ADMIN).orElseThrow();
         assertThat(root.getEmail()).isEqualTo("startup.phase4.root@example.com");
         assertThat(root.getRole().getName()).isEqualTo(RoleName.SUPER_ADMIN);
         assertThat(root.isEmailVerified()).isFalse();

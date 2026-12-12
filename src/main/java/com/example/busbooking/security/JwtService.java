@@ -1,6 +1,5 @@
 package com.example.busbooking.security;
 
-import com.example.busbooking.business.port.security.TokenProvider;
 import com.example.busbooking.config.JwtProperties;
 import com.example.busbooking.exception.JwtAuthenticationException;
 import io.jsonwebtoken.Claims;
@@ -13,7 +12,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
 
-public final class JwtService implements TokenProvider {
+public final class JwtService {
     private final SecretKey key;
     private final long ttlSeconds;
     private final String issuer;
@@ -39,7 +38,6 @@ public final class JwtService implements TokenProvider {
                 .build();
     }
 
-    @Override
     public IssuedToken issue(Long userId) {
         if (userId == null || userId <= 0) {
             throw new IllegalArgumentException("A positive user ID is required");

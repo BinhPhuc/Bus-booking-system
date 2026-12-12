@@ -1,23 +1,25 @@
 package com.example.busbooking.controller;
 
-import com.example.busbooking.business.port.notification.EmailVerificationSender;
-import com.example.busbooking.business.port.repository.RoleManagementRepository;
-import com.example.busbooking.business.port.repository.RoleRepository;
-import com.example.busbooking.business.port.repository.UserRepository;
-import com.example.busbooking.domain.model.User;
 import com.example.busbooking.dto.auth.request.LoginRequest;
 import com.example.busbooking.dto.auth.request.RegisterRequest;
 import com.example.busbooking.dto.auth.request.VerifyEmailRequest;
+import com.example.busbooking.dto.user.request.UpdateProfileRequest;
+import com.example.busbooking.entity.UserEntity;
 import com.example.busbooking.enums.RoleName;
 import com.example.busbooking.enums.UserStatus;
 import com.example.busbooking.exception.AccountNotEligibleException;
 import com.example.busbooking.exception.EmailDeliveryException;
 import com.example.busbooking.exception.InvalidCredentialsException;
 import com.example.busbooking.exception.SuperAdminAlreadyExistsException;
+import com.example.busbooking.notification.SmtpEmailVerificationSender;
+import com.example.busbooking.repository.RoleRepository;
+import com.example.busbooking.repository.UserRepository;
 import com.example.busbooking.service.AuthService;
 import com.example.busbooking.service.BootstrapSuperAdminService;
 import com.example.busbooking.service.EmailOutboxDispatcher;
 import com.example.busbooking.service.EmailVerificationService;
+import com.example.busbooking.service.RoleManagementService;
+import com.example.busbooking.service.UserService;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -53,10 +55,11 @@ class ProfileAndRolesIntegrationTest {
     @Autowired BootstrapSuperAdminService bootstrap;
     @Autowired UserRepository users;
     @Autowired RoleRepository roles;
-    @Autowired RoleManagementRepository roleChanges;
+    @Autowired RoleManagementService roleChanges;
+    @Autowired UserService profiles;
     @Autowired JdbcTemplate jdbc;
     @Autowired EmailOutboxDispatcher outbox;
-    @MockitoBean EmailVerificationSender sender;
+    @MockitoBean SmtpEmailVerificationSender sender;
     private final Map<String, String> codes = new ConcurrentHashMap<>();
 
     @BeforeEach
@@ -117,16 +120,22 @@ class ProfileAndRolesIntegrationTest {
     @Test
     void dedicatedProfileUpdateDoesNotOverwriteConcurrentRoleOrReviveAnIneligibleUser() {
         userToken(EMPLOYEE);
-        User stale = users.findByEmail(EMPLOYEE).orElseThrow();
+        UserEntity stale = users.findByEmail(EMPLOYEE).orElseThrow();
         jdbc.update("UPDATE users SET role_id = (SELECT id FROM roles WHERE name = 'ADMIN') WHERE id = ?", stale.getId());
-        User updated = users.updateProfile(stale.getId(), "Updated", "0912345678").orElseThrow();
+        var response = profiles.updateProfile(stale.getId(), new UpdateProfileRequest("Updated", "0912345678"));
+        assertThat(response.role()).isEqualTo(RoleName.ADMIN);
+        UserEntity updated = users.findById(stale.getId()).orElseThrow();
         assertThat(updated.getRole().getName()).isEqualTo(RoleName.ADMIN);
         assertThat(updated.getPasswordHash()).isEqualTo(stale.getPasswordHash());
         assertThat(updated.isEmailVerified()).isTrue();
         jdbc.update("UPDATE users SET status = 'INACTIVE' WHERE id = ?", stale.getId());
-        assertThat(users.updateProfile(stale.getId(), "Should not persist", "0901234567")).isEmpty();
+        assertThatThrownBy(() -> profiles.updateProfile(stale.getId(),
+                new UpdateProfileRequest("Should not persist", "0901234567")))
+                .isInstanceOf(InvalidCredentialsException.class);
         jdbc.update("UPDATE users SET status = 'ACTIVE', email_verified = FALSE WHERE id = ?", stale.getId());
-        assertThat(users.updateProfile(stale.getId(), "Should not persist", "0901234567")).isEmpty();
+        assertThatThrownBy(() -> profiles.updateProfile(stale.getId(),
+                new UpdateProfileRequest("Should not persist", "0901234567")))
+                .isInstanceOf(InvalidCredentialsException.class);
         assertThat(users.findById(stale.getId()).orElseThrow().getFullName()).isEqualTo("Updated");
     }
 
@@ -164,7 +173,7 @@ class ProfileAndRolesIntegrationTest {
         userToken(EMPLOYEE);
         long id = users.findByEmail(EMPLOYEE).orElseThrow().getId();
         changeRole(root, id, "SUPER_ADMIN").andExpect(status().isBadRequest());
-        changeRole(root, users.findSuperAdmin().orElseThrow().getId(), "USER").andExpect(status().isForbidden());
+        changeRole(root, users.findByRoleName(RoleName.SUPER_ADMIN).orElseThrow().getId(), "USER").andExpect(status().isForbidden());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM users u JOIN roles r ON r.id = u.role_id WHERE r.name = 'SUPER_ADMIN'", Long.class)).isEqualTo(1L);
     }
 
@@ -206,7 +215,7 @@ class ProfileAndRolesIntegrationTest {
     void missingTargetIs404AndRoleRequestCannotOverrideActorOrOtherFields() throws Exception {
         String root = rootToken();
         changeRole(root, Long.MAX_VALUE, "ADMIN").andExpect(status().isNotFound());
-        long id = users.findSuperAdmin().orElseThrow().getId();
+        long id = users.findByRoleName(RoleName.SUPER_ADMIN).orElseThrow().getId();
         mvc.perform(put("/api/admin/users/" + id + "/role").header("Authorization", "Bearer " + root)
                         .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(Map.of("role", "ADMIN", "actorId", 999))))
                 .andExpect(status().isBadRequest());
@@ -215,9 +224,9 @@ class ProfileAndRolesIntegrationTest {
     }
 
     @Test
-    void dataLayerRechecksActorAndTargetBeforeUpdatingRoles() {
+    void serviceChecksLockedActorAndTargetBeforeUpdatingRoles() {
         rootToken(); userToken(EMPLOYEE);
-        long actor = users.findSuperAdmin().orElseThrow().getId();
+        long actor = users.findByRoleName(RoleName.SUPER_ADMIN).orElseThrow().getId();
         long target = users.findByEmail(EMPLOYEE).orElseThrow().getId();
         jdbc.update("UPDATE users SET status = 'INACTIVE' WHERE id = ?", actor);
         assertThatThrownBy(() -> roleChanges.changeRole(actor, target, RoleName.ADMIN)).isInstanceOf(InvalidCredentialsException.class);
@@ -235,9 +244,9 @@ class ProfileAndRolesIntegrationTest {
         assertThat(users.findById(before.getId()).orElseThrow().getPasswordHash()).isEqualTo(before.getPasswordHash());
         assertThat(users.findById(before.getId()).orElseThrow().getRole().getName()).isEqualTo(RoleName.USER);
         bootstrap.bootstrap(rootRequest(ROOT));
-        User root = users.findSuperAdmin().orElseThrow();
+        UserEntity root = users.findByRoleName(RoleName.SUPER_ADMIN).orElseThrow();
         assertThat(bootstrap.bootstrap(new RegisterRequest(null, ROOT, null, null))).isEqualTo(BootstrapSuperAdminService.Result.ALREADY_PRESENT);
-        assertThat(users.findSuperAdmin().orElseThrow().getPasswordHash()).isEqualTo(root.getPasswordHash());
+        assertThat(users.findByRoleName(RoleName.SUPER_ADMIN).orElseThrow().getPasswordHash()).isEqualTo(root.getPasswordHash());
         outbox.dispatchDue();
         verify(sender, times(1)).send(eq(ROOT), anyString(), any());
         assertThatThrownBy(() -> bootstrap.bootstrap(rootRequest("phase4.other-root@example.com"))).isInstanceOf(IllegalStateException.class);
@@ -246,12 +255,12 @@ class ProfileAndRolesIntegrationTest {
     @Test
     void databaseConstraintPreventsASecondSuperAdminEvenIfTheFirstIsInactive() {
         bootstrap.bootstrap(rootRequest(ROOT));
-        var root = users.findSuperAdmin().orElseThrow();
+        var root = users.findByRoleName(RoleName.SUPER_ADMIN).orElseThrow();
         jdbc.update("UPDATE users SET status = 'INACTIVE' WHERE id = ?", root.getId());
-        var second = new User(null, "Second", "phase4.second-root@example.com", root.getPasswordHash(), "0901234567",
-                roles.findByName(RoleName.SUPER_ADMIN).orElseThrow(), UserStatus.ACTIVE, false, null, null);
-        assertThatThrownBy(() -> users.save(second)).isInstanceOf(SuperAdminAlreadyExistsException.class);
-        assertThat(users.findSuperAdmin().orElseThrow().getId()).isEqualTo(root.getId());
+        var second = new UserEntity(null, "Second", "phase4.second-root@example.com", root.getPasswordHash(), "0901234567",
+                roles.findByName(RoleName.SUPER_ADMIN).orElseThrow(), UserStatus.ACTIVE, false);
+        assertThatThrownBy(() -> verification.register(second)).isInstanceOf(SuperAdminAlreadyExistsException.class);
+        assertThat(users.findByRoleName(RoleName.SUPER_ADMIN).orElseThrow().getId()).isEqualTo(root.getId());
     }
 
     @Test
@@ -260,7 +269,7 @@ class ProfileAndRolesIntegrationTest {
         assertThat(outcomes).containsExactlyInAnyOrder("CREATED_VERIFICATION_SENT", "ALREADY_PRESENT");
         outbox.dispatchDue();
         verify(sender, times(1)).send(eq(ROOT), anyString(), any());
-        assertThat(users.findSuperAdmin()).isPresent();
+        assertThat(users.findByRoleName(RoleName.SUPER_ADMIN)).isPresent();
     }
 
     @Test
@@ -281,7 +290,7 @@ class ProfileAndRolesIntegrationTest {
         doThrow(new EmailDeliveryException()).when(sender).send(anyString(), anyString(), any());
         assertThat(bootstrap.bootstrap(rootRequest(ROOT))).isEqualTo(BootstrapSuperAdminService.Result.CREATED_VERIFICATION_SENT);
         assertThat(outbox.dispatchDue().failed()).isEqualTo(1);
-        assertThat(users.findSuperAdmin().orElseThrow().isEmailVerified()).isFalse();
+        assertThat(users.findByRoleName(RoleName.SUPER_ADMIN).orElseThrow().isEmailVerified()).isFalse();
         doAnswer(call -> { codes.put(call.getArgument(0), call.getArgument(1)); return null; })
                 .when(sender).send(anyString(), anyString(), any());
         jdbc.update("UPDATE email_verifications SET sent_at = sent_at - INTERVAL '61 seconds' WHERE user_id = (SELECT id FROM users WHERE email = ?)", ROOT);

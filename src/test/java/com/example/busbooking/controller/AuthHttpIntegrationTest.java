@@ -1,11 +1,11 @@
 package com.example.busbooking.controller;
 
-import com.example.busbooking.business.port.notification.EmailVerificationSender;
 import com.example.busbooking.config.JwtProperties;
-import com.example.busbooking.data.adapter.UserRepositoryAdapter;
 import com.example.busbooking.exception.EmailDeliveryException;
 import com.example.busbooking.filter.AuthRateLimitFilter;
 import com.example.busbooking.filter.JwtAuthenticationFilter;
+import com.example.busbooking.notification.SmtpEmailVerificationSender;
+import com.example.busbooking.repository.UserRepository;
 import com.example.busbooking.security.JwtService;
 import com.example.busbooking.service.AuthService;
 import com.example.busbooking.service.EmailOutboxDispatcher;
@@ -53,8 +53,8 @@ class AuthHttpIntegrationTest {
     @Autowired FilterChainProxy securityChain;
     @Autowired ApplicationContext context;
     @Autowired EmailOutboxDispatcher outbox;
-    @MockitoBean EmailVerificationSender sender;
-    @MockitoSpyBean UserRepositoryAdapter users;
+    @MockitoBean SmtpEmailVerificationSender sender;
+    @MockitoSpyBean UserRepository users;
     @MockitoSpyBean AuthService auth;
     private final AtomicReference<String> otp = new AtomicReference<>();
 

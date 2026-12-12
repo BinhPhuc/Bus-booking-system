@@ -1,16 +1,16 @@
 package com.example.busbooking.security;
 
-import com.example.busbooking.business.port.security.VerificationCodeProvider;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Locale;
 
-public final class HmacVerificationCodeProvider implements VerificationCodeProvider {
+public final class HmacVerificationCodeProvider {
     private final SecretKeySpec key;
     private final SecureRandom random = new SecureRandom();
 
@@ -26,12 +26,15 @@ public final class HmacVerificationCodeProvider implements VerificationCodeProvi
         key = new SecretKeySpec(decoded, "HmacSHA256");
     }
 
-    @Override
     public String generate() {
         return String.format(Locale.ROOT, "%06d", random.nextInt(1_000_000));
     }
 
-    @Override
+    public boolean matches(String email, String code, String expectedDigest) {
+        return MessageDigest.isEqual(digest(email, code).getBytes(StandardCharsets.US_ASCII),
+                expectedDigest.getBytes(StandardCharsets.US_ASCII));
+    }
+
     public String digest(String email, String code) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");

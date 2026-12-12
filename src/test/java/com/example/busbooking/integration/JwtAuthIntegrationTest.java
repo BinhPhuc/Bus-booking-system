@@ -1,14 +1,13 @@
 package com.example.busbooking.integration;
 
-import com.example.busbooking.business.port.notification.EmailVerificationSender;
-import com.example.busbooking.business.port.repository.UserRepository;
-import com.example.busbooking.business.port.security.TokenProvider;
 import com.example.busbooking.dto.auth.request.LoginRequest;
 import com.example.busbooking.dto.auth.request.RegisterRequest;
 import com.example.busbooking.dto.auth.request.VerifyEmailRequest;
 import com.example.busbooking.enums.RoleName;
 import com.example.busbooking.exception.InvalidCredentialsException;
 import com.example.busbooking.filter.JwtAuthenticationFilter;
+import com.example.busbooking.notification.SmtpEmailVerificationSender;
+import com.example.busbooking.repository.UserRepository;
 import com.example.busbooking.security.AuthenticatedPrincipal;
 import com.example.busbooking.security.CurrentUserLoader;
 import com.example.busbooking.security.JwtService;
@@ -38,12 +37,11 @@ class JwtAuthIntegrationTest {
     @Autowired private EmailVerificationService verification;
     @Autowired private UserRepository users;
     @Autowired private JwtService jwt;
-    @Autowired private TokenProvider tokenProvider;
     @Autowired private CurrentUserLoader loader;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ApplicationContext context;
     @Autowired private EmailOutboxDispatcher outbox;
-    @MockitoBean private EmailVerificationSender sender;
+    @MockitoBean private SmtpEmailVerificationSender sender;
     private final AtomicReference<String> otp = new AtomicReference<>();
 
     @BeforeEach
@@ -69,7 +67,6 @@ class JwtAuthIntegrationTest {
         outbox.dispatchDue();
         verification.verify(new VerifyEmailRequest(EMAIL, otp.get()));
         var result = auth.login(login());
-        assertThat(tokenProvider).isSameAs(jwt);
         assertThat(jwt.verify(result.token()).userId()).isEqualTo(registered.id());
         assertThat(result.expiresIn()).isEqualTo(86400);
         assertThat(users.findById(registered.id()).orElseThrow().getPasswordHash()).startsWith("$2a$10$");
@@ -119,7 +116,7 @@ class JwtAuthIntegrationTest {
     void filterIsNotAutoRegisteredAsAServletOrSecurityBean() {
         assertThat(context.getBeansOfType(JwtAuthenticationFilter.class)).isEmpty();
         assertThat(context.getBeansOfType(AuthService.class)).hasSize(1);
-        assertThat(context.getBeansOfType(TokenProvider.class)).hasSize(1);
+        assertThat(context.getBeansOfType(JwtService.class)).hasSize(1);
     }
 
     private String verifiedToken() {

@@ -2,7 +2,10 @@ package com.example.busbooking.entity;
 
 import com.example.busbooking.enums.UserStatus;
 import jakarta.persistence.*;
+import org.hibernate.annotations.Generated;
+import org.hibernate.generator.EventType;
 import java.time.Instant;
+import java.util.Locale;
 
 @Entity
 @Table(name = "users")
@@ -34,18 +37,22 @@ public class UserEntity {
     @Column(name = "email_verified", nullable = false)
     private boolean emailVerified;
 
+    // The PostgreSQL trigger preserves created_at and sets updated_at on every update.
+    @Generated(event = {EventType.INSERT, EventType.UPDATE})
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private Instant createdAt;
 
+    @Generated(event = {EventType.INSERT, EventType.UPDATE})
     @Column(name = "updated_at", nullable = false, insertable = false, updatable = false)
     private Instant updatedAt;
 
     protected UserEntity() { }
 
-    public UserEntity(Long id, String fullName, String email, String passwordHash, String phone, RoleEntity role, UserStatus status, boolean emailVerified) {
+    public UserEntity(Long id, String fullName, String email, String passwordHash, String phone,
+                      RoleEntity role, UserStatus status, boolean emailVerified) {
         this.id = id;
         this.fullName = fullName;
-        this.email = email;
+        this.email = email.strip().toLowerCase(Locale.ROOT);
         this.passwordHash = passwordHash;
         this.phone = phone;
         this.role = role;

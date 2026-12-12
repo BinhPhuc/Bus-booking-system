@@ -1,17 +1,16 @@
 package com.example.busbooking.service;
 
-import com.example.busbooking.business.port.repository.RoleManagementRepository;
-import com.example.busbooking.business.port.repository.UserRepository;
-import com.example.busbooking.domain.model.User;
 import com.example.busbooking.dto.user.response.UserResponse;
 import com.example.busbooking.enums.RoleName;
-import com.example.busbooking.enums.UserStatus;
 import com.example.busbooking.exception.AccountNotEligibleException;
 import com.example.busbooking.exception.ForbiddenOperationException;
 import com.example.busbooking.exception.InvalidAuthInputException;
 import com.example.busbooking.exception.InvalidCredentialsException;
 import com.example.busbooking.exception.ResourceNotFoundException;
+import com.example.busbooking.repository.RoleManagementRepository;
+import com.example.busbooking.repository.UserRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class RoleManagementService {
@@ -23,21 +22,24 @@ public class RoleManagementService {
         this.roles = roles;
     }
 
+    @Transactional
     public UserResponse changeRole(Long actorId, Long targetId, RoleName role) {
         if (actorId == null || actorId <= 0) { throw new InvalidCredentialsException(); }
-        User actor = users.findById(actorId).orElseThrow(InvalidCredentialsException::new);
-        if (actor.getStatus() != UserStatus.ACTIVE || !actor.isEmailVerified()) { throw new InvalidCredentialsException(); }
-        if (actor.getRole().getName() != RoleName.SUPER_ADMIN) { throw new ForbiddenOperationException(); }
+        var actor = roles.lockAccount(actorId).orElseThrow(InvalidCredentialsException::new);
+        if (!actor.active() || !actor.verified()) { throw new InvalidCredentialsException(); }
+        if (actor.role() != RoleName.SUPER_ADMIN) { throw new ForbiddenOperationException(); }
         if (targetId == null || targetId <= 0) { throw new InvalidAuthInputException("userId", "A positive user ID is required"); }
         if (role != RoleName.USER && role != RoleName.ADMIN) {
             throw new InvalidAuthInputException("role", "Only USER or ADMIN can be assigned");
         }
-        User target = users.findById(targetId).orElseThrow(ResourceNotFoundException::new);
-        if (target.getRole().getName() == RoleName.SUPER_ADMIN) { throw new ForbiddenOperationException(); }
-        if (role == RoleName.ADMIN && (target.getStatus() != UserStatus.ACTIVE || !target.isEmailVerified())) {
+        var target = roles.lockAccount(targetId).orElseThrow(ResourceNotFoundException::new);
+        if (target.role() == RoleName.SUPER_ADMIN) { throw new ForbiddenOperationException(); }
+        if (role == RoleName.ADMIN && (!target.active() || !target.verified())) {
             throw new AccountNotEligibleException();
         }
-        // Adapter rechecks both accounts with row locks before changing only role_id.
-        return UserResponse.from(roles.changeRole(actorId, targetId, role));
+        if (target.role() != role && roles.updateRole(targetId, role) != 1) {
+            throw new IllegalStateException("Required managed role is missing");
+        }
+        return users.findById(targetId).map(UserResponse::from).orElseThrow(ResourceNotFoundException::new);
     }
 }

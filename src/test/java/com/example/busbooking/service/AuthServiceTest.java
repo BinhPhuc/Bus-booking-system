@@ -1,19 +1,19 @@
 package com.example.busbooking.service;
 
-import com.example.busbooking.business.port.repository.RoleRepository;
-import com.example.busbooking.business.port.repository.UserRepository;
-import com.example.busbooking.business.port.security.PasswordHasher;
-import com.example.busbooking.business.port.security.TokenProvider;
-import com.example.busbooking.domain.model.Role;
-import com.example.busbooking.domain.model.User;
 import com.example.busbooking.dto.auth.request.LoginRequest;
 import com.example.busbooking.dto.auth.request.RegisterRequest;
+import com.example.busbooking.entity.RoleEntity;
+import com.example.busbooking.entity.UserEntity;
 import com.example.busbooking.enums.RoleName;
 import com.example.busbooking.enums.UserStatus;
 import com.example.busbooking.exception.DuplicateEmailException;
 import com.example.busbooking.exception.InvalidAuthInputException;
 import com.example.busbooking.exception.InvalidCredentialsException;
+import com.example.busbooking.repository.RoleRepository;
+import com.example.busbooking.repository.UserRepository;
+import com.example.busbooking.security.BCryptPasswordHasher;
 import com.example.busbooking.security.IssuedToken;
+import com.example.busbooking.security.JwtService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import java.util.Optional;
@@ -25,11 +25,11 @@ import static org.mockito.Mockito.*;
 class AuthServiceTest {
     private final UserRepository users = mock(UserRepository.class);
     private final RoleRepository roles = mock(RoleRepository.class);
-    private final PasswordHasher passwords = mock(PasswordHasher.class);
-    private final TokenProvider tokens = mock(TokenProvider.class);
+    private final BCryptPasswordHasher passwords = mock(BCryptPasswordHasher.class);
+    private final JwtService tokens = mock(JwtService.class);
     private final EmailVerificationService verification = mock(EmailVerificationService.class);
     private AuthService auth;
-    private final Role role = new Role(1L, RoleName.USER);
+    private final RoleEntity role = new RoleEntity(1L, RoleName.USER);
 
     @BeforeEach
     void setUp() {
@@ -41,7 +41,7 @@ class AuthServiceTest {
     @Test
     void registersUserWithNormalizedContactAndUnverifiedEmail() {
         when(verification.register(any())).thenAnswer(invocation -> {
-            User pending = invocation.getArgument(0);
+            UserEntity pending = invocation.getArgument(0);
             assertThat(pending.getEmail()).isEqualTo("hoang@example.com");
             assertThat(pending.getFullName()).isEqualTo("Nguyễn Văn Huy Hoàng");
             assertThat(pending.getPhone()).isEqualTo("0901234567");
@@ -120,7 +120,7 @@ class AuthServiceTest {
     @Test
     void deniesInactiveOrUnverifiedWithTheSameMessage() {
         when(passwords.matches(anyString(), anyString())).thenReturn(true);
-        for (User blocked : new User[] { user(UserStatus.INACTIVE, true), user(UserStatus.ACTIVE, false) }) {
+        for (UserEntity blocked : new UserEntity[] { user(UserStatus.INACTIVE, true), user(UserStatus.ACTIVE, false) }) {
             when(users.findByEmail("hoang@example.com")).thenReturn(Optional.of(blocked));
             assertThatThrownBy(() -> auth.login(new LoginRequest("hoang@example.com", "Password123")))
                     .isInstanceOf(InvalidCredentialsException.class).hasMessage("Invalid email or password");
@@ -176,8 +176,8 @@ class AuthServiceTest {
         return new RegisterRequest("Hoang", "hoang@example.com", "Password123", "0901234567");
     }
 
-    private User user(UserStatus status, boolean verified) {
-        return new User(10L, "Hoang", "hoang@example.com", "hash-fixture", "0901234567",
-                role, status, verified, null, null);
+    private UserEntity user(UserStatus status, boolean verified) {
+        return new UserEntity(10L, "Hoang", "hoang@example.com", "hash-fixture", "0901234567",
+                role, status, verified);
     }
 }
