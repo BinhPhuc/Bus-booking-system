@@ -1,6 +1,5 @@
 package com.example.busbooking.controller;
 
-import com.example.busbooking.cache.TripSearchCache;
 import com.example.busbooking.dto.common.PageResponse;
 import com.example.busbooking.dto.trip.response.TripResponse;
 import com.example.busbooking.service.TripService;
@@ -14,11 +13,9 @@ import java.time.LocalDate;
 public class TripController {
 
     private final TripService tripService;
-    private final TripSearchCache tripSearchCache;
 
-    public TripController(TripService tripService, TripSearchCache tripSearchCache) {
+    public TripController(TripService tripService) {
         this.tripService = tripService;
-        this.tripSearchCache = tripSearchCache;
     }
 
     @GetMapping
@@ -31,15 +28,11 @@ public class TripController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int limit) {
 
-        var requestedPage = PageResponse.request(page, limit);
-        return tripSearchCache.get(originId, destinationId, departureDate, requestedPage,
-                () -> PageResponse.from(tripService
-                        .searchTrips(originId, destinationId, departureDate, requestedPage)
-                        .map(TripResponse::from)));
+        return tripService.searchTrips(originId, destinationId, departureDate, PageResponse.request(page, limit));
     }
 
     @GetMapping("/{tripId}")
     public ResponseEntity<TripResponse> getTripById(@PathVariable Long tripId) {
-        return ResponseEntity.ok(TripResponse.from(tripService.getTripById(tripId)));
+        return ResponseEntity.ok(tripService.getTripById(tripId));
     }
 }

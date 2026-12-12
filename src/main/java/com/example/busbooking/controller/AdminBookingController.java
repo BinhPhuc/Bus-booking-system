@@ -26,7 +26,6 @@ public class AdminBookingController {
             @RequestParam(required = false) BookingStatus status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int limit) {
-        return PageResponse.from(service.listForAdmin(userId, tripId, status, PageResponse.request(page, limit))
-                .map(BookingResponse::from));
+        return PageResponse.from(service.listForAdmin(userId, tripId, status, PageResponse.request(page, limit)));
     }
 }

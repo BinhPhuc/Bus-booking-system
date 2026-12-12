@@ -1,11 +1,12 @@
 package com.example.busbooking.service;
 
-import com.example.busbooking.business.port.repository.BookingRepository;
-import com.example.busbooking.business.port.repository.TripRepository;
-import com.example.busbooking.domain.model.Booking;
+import com.example.busbooking.dto.booking.response.BookingResponse;
+import com.example.busbooking.entity.BookingEntity;
 import com.example.busbooking.enums.BookingStatus;
-import org.junit.jupiter.api.Test;
+import com.example.busbooking.repository.BookingRepository;
+import com.example.busbooking.repository.TripRepository;
 import java.util.List;
+import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -21,9 +22,10 @@ class AdminBookingServiceTest {
             new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
 
     @Test void filtersAreDelegatedAndResultsAreNotRestrictedToCurrentUser() {
-        Booking booking = mock(Booking.class);
+        BookingEntity booking = mock(BookingEntity.class);
+        when(booking.getId()).thenReturn(42L);
         when(repository.findForAdmin(7L, 9L, BookingStatus.CONFIRMED, PAGE)).thenReturn(new PageImpl<>(List.of(booking), PAGE, 11));
-        assertThat(service.listForAdmin(7L, 9L, BookingStatus.CONFIRMED, PAGE)).containsExactly(booking);
+        assertThat(service.listForAdmin(7L, 9L, BookingStatus.CONFIRMED, PAGE)).extracting(BookingResponse::id).containsExactly(42L);
         verify(repository).findForAdmin(7L, 9L, BookingStatus.CONFIRMED, PAGE);
     }
 

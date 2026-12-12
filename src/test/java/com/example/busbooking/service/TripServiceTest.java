@@ -1,109 +1,132 @@
 package com.example.busbooking.service;
 
-import com.example.busbooking.business.port.repository.TripRepository;
-import com.example.busbooking.domain.model.Trip;
+import com.example.busbooking.cache.TripSearchCache;
+import com.example.busbooking.dto.common.PageResponse;
+import com.example.busbooking.dto.trip.response.TripResponse;
+import com.example.busbooking.entity.LocationEntity;
+import com.example.busbooking.entity.OperatorEntity;
+import com.example.busbooking.entity.RouteEntity;
+import com.example.busbooking.entity.TripEntity;
+import com.example.busbooking.entity.VehicleEntity;
+import com.example.busbooking.enums.OperatorStatus;
+import com.example.busbooking.enums.RouteStatus;
+import com.example.busbooking.enums.TripStatus;
+import com.example.busbooking.enums.VehicleStatus;
 import com.example.busbooking.exception.ResourceNotFoundException;
+import com.example.busbooking.repository.BookingRepository;
+import com.example.busbooking.repository.RouteRepository;
+import com.example.busbooking.repository.TripRepository;
+import com.example.busbooking.repository.VehicleRepository;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import java.time.LocalDate;
-import java.util.List;
-import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 
-import static org.junit.jupiter.api.Assertions.*;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Supplier;
+
+import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-@ExtendWith(MockitoExtension.class)
 class TripServiceTest {
-
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-24T20:00:00Z"), ZoneOffset.UTC);
+    private static final LocalDate DATE = LocalDate.of(2026, 10, 25);
+    private static final LocalDateTime NOW = DATE.atTime(3, 0);
     private static final PageRequest PAGE = PageRequest.of(1, 10);
 
-    @Mock
-    private TripRepository tripRepository;
+    private final TripRepository trips = mock(TripRepository.class);
+    private final TripSearchCache cache = mock(TripSearchCache.class);
+    private final TripService service = new TripService(trips, mock(RouteRepository.class),
+            mock(VehicleRepository.class), mock(BookingRepository.class), cache, CLOCK);
 
-    @InjectMocks
-    private TripService tripService;
+    private TripEntity trip() {
+        var route = new RouteEntity(new LocationEntity("Origin", "A", "Address"),
+                new LocationEntity("Destination", "B", "Address"), 120, RouteStatus.ACTIVE);
+        var operator = new OperatorEntity("Operator", "Address", "0901234567",
+                "operator@example.com", OperatorStatus.ACTIVE);
+        var vehicle = new VehicleEntity(operator, "51A12345", "SLEEPER", 30, VehicleStatus.ACTIVE);
+        var trip = new TripEntity();
+        trip.updateDetails(route, vehicle, DATE.atTime(8, 0), DATE.atTime(10, 0),
+                BigDecimal.TEN, 23, TripStatus.SCHEDULED);
+        return trip;
+    }
 
-    @Test
-    void searchTrips_whenTripsExist_shouldReturnMatchingTrips() {
-        Long originId = 1L;
-        Long destinationId = 2L;
-        LocalDate departureDate = LocalDate.of(2026, 10, 25);
-        Trip trip = mock(Trip.class);
-        List<Trip> expectedTrips = List.of(trip);
-
-        when(tripRepository.search(originId, destinationId, departureDate, PAGE))
-                .thenReturn(new PageImpl<>(expectedTrips, PAGE, 11));
-
-        Page<Trip> actualTrips = tripService.searchTrips(
-                originId, destinationId, departureDate, PAGE
-        );
-
-        assertEquals(expectedTrips, actualTrips.getContent());
-        assertEquals(11, actualTrips.getTotalElements());
-        assertEquals(1, actualTrips.getNumber());
-        verify(tripRepository).search(originId, destinationId, departureDate, PAGE);
+    private void cacheMiss() {
+        when(cache.get(any(), any(), any(), eq(PAGE), any())).thenAnswer(call -> {
+            Supplier<PageResponse<TripResponse>> load = call.getArgument(4);
+            return load.get();
+        });
     }
 
     @Test
-    void searchTrips_whenNoTripsExist_shouldReturnEmptyList() {
-        Long originId = 1L;
-        Long destinationId = 2L;
-        LocalDate departureDate = LocalDate.of(2026, 10, 25);
+    void searchMapsTripDetailsAndPageTotals() {
+        cacheMiss();
+        when(trips.search(1L, 2L, DATE.atStartOfDay(), DATE.plusDays(1).atStartOfDay(), NOW, PAGE))
+                .thenReturn(new PageImpl<>(List.of(trip()), PAGE, 11));
 
-        when(tripRepository.search(originId, destinationId, departureDate, PAGE))
+        var result = service.searchTrips(1L, 2L, DATE, PAGE);
+
+        assertThat(result.page()).isEqualTo(1);
+        assertThat(result.totalElements()).isEqualTo(11);
+        assertThat(result.totalPages()).isEqualTo(2);
+        assertThat(result.content()).singleElement().satisfies(item -> {
+            assertThat(item.route().origin()).isEqualTo("Origin");
+            assertThat(item.vehicle().operatorName()).isEqualTo("Operator");
+            assertThat(item.availableSeats()).isEqualTo(23);
+        });
+    }
+
+    @Test
+    void searchUsesVietnamTimeAndHalfOpenWholeDayRange() {
+        cacheMiss();
+        when(trips.search(1L, 2L, DATE.atStartOfDay(), DATE.plusDays(1).atStartOfDay(), NOW, PAGE))
                 .thenReturn(Page.empty(PAGE));
-
-        Page<Trip> result = tripService.searchTrips(
-                originId, destinationId, departureDate, PAGE
-        );
-
-        assertTrue(result.isEmpty());
-        verify(tripRepository).search(originId, destinationId, departureDate, PAGE);
+        assertThat(service.searchTrips(1L, 2L, DATE, PAGE).content()).isEmpty();
+        verify(trips).search(1L, 2L, DATE.atStartOfDay(), DATE.plusDays(1).atStartOfDay(), NOW, PAGE);
     }
 
     @Test
-    void searchTrips_whenAllFiltersAreNull_shouldDelegateNullsWithoutChangingThem() {
-        when(tripRepository.search(null, null, null, PAGE)).thenReturn(Page.empty(PAGE));
-
-        assertTrue(tripService.searchTrips(null, null, null, PAGE).isEmpty());
-
-        verify(tripRepository).search(null, null, null, PAGE);
-        verifyNoMoreInteractions(tripRepository);
+    void searchWithoutDatePassesBothBoundsAsNull() {
+        cacheMiss();
+        when(trips.search(null, 2L, null, null, NOW, PAGE)).thenReturn(Page.empty(PAGE));
+        assertThat(service.searchTrips(null, 2L, null, PAGE).content()).isEmpty();
+        verify(trips).search(null, 2L, null, null, NOW, PAGE);
     }
 
     @Test
-    void getTripById_whenTripExists_shouldReturnTrip() {
-        Long tripId = 10L;
-        Trip expectedTrip = mock(Trip.class);
-
-        when(tripRepository.findById(tripId))
-                .thenReturn(Optional.of(expectedTrip));
-
-        Trip actualTrip = tripService.getTripById(tripId);
-
-        assertSame(expectedTrip, actualTrip);
-        verify(tripRepository).findById(tripId);
+    void searchAllowsAllFiltersToBeOmitted() {
+        cacheMiss();
+        when(trips.search(null, null, null, null, NOW, PAGE)).thenReturn(Page.empty(PAGE));
+        assertThat(service.searchTrips(null, null, null, PAGE).content()).isEmpty();
+        verify(trips).search(null, null, null, null, NOW, PAGE);
     }
 
     @Test
-    void getTripById_whenTripDoesNotExist_shouldThrowResourceNotFoundException() {
-        Long tripId = 99L;
+    void cachedPageSkipsDatabaseLookup() {
+        var cached = new PageResponse<TripResponse>(List.of(), 1, 10, 0, 0);
+        when(cache.get(eq(1L), eq(2L), eq(DATE), eq(PAGE), any())).thenReturn(cached);
+        assertThat(service.searchTrips(1L, 2L, DATE, PAGE)).isSameAs(cached);
+        verifyNoInteractions(trips);
+    }
 
-        when(tripRepository.findById(tripId))
-                .thenReturn(Optional.empty());
+    @Test
+    void getTripByIdLoadsDetailsWithoutSearchCache() {
+        var trip = trip();
+        when(trips.findDetailedById(10L)).thenReturn(Optional.of(trip));
+        assertThat(service.getTripById(10L)).isEqualTo(TripResponse.from(trip));
+        verifyNoInteractions(cache);
+    }
 
-        ResourceNotFoundException exception = assertThrows(
-                ResourceNotFoundException.class,
-                () -> tripService.getTripById(tripId)
-        );
-
-        assertEquals("Trip not found with id: 99", exception.getMessage());
-        verify(tripRepository).findById(tripId);
+    @Test
+    void getMissingTripReturnsNotFound() {
+        assertThatThrownBy(() -> service.getTripById(99L))
+                .isInstanceOf(ResourceNotFoundException.class).hasMessage("Trip not found with id: 99");
     }
 }

@@ -26,26 +26,24 @@ public class BookingController {
     public ResponseEntity<BookingResponse> create(@Valid @RequestBody BookingRequest request,
                                                    Authentication authentication) {
         Long userId = userId(authentication);
-        return ResponseEntity.status(201).body(BookingResponse.from(bookingService.create(
-                userId, request.tripId(), request.passengerName(), request.passengerPhone(), request.quantity())));
+        return ResponseEntity.status(201).body(bookingService.create(userId, request));
     }
 
     @GetMapping("/bookings/{bookingId}")
     public BookingResponse get(@PathVariable Long bookingId, Authentication authentication) {
         Long userId = userId(authentication);
-        return BookingResponse.from(bookingService.get(userId, isAdmin(authentication), bookingId));
+        return bookingService.get(userId, isAdmin(authentication), bookingId);
     }
 
     @DeleteMapping("/bookings/{bookingId}")
     public BookingResponse cancel(@PathVariable Long bookingId, Authentication authentication) {
         Long userId = userId(authentication);
-        return BookingResponse.from(bookingService.cancel(userId, isAdmin(authentication), bookingId));
+        return bookingService.cancel(userId, isAdmin(authentication), bookingId);
     }
 
     @GetMapping("/users/me/bookings")
     public List<BookingHistoryResponse> history(Authentication authentication) {
-        return bookingService.history(userId(authentication)).stream()
-                .map(BookingHistoryResponse::from).toList();
+        return bookingService.history(userId(authentication));
     }
 
     private Long userId(Authentication authentication) {

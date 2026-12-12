@@ -1,20 +1,13 @@
 package com.example.busbooking.integration;
 
+import com.example.busbooking.config.BookingConcurrencyProperties;
+import com.example.busbooking.dto.booking.request.BookingRequest;
 import com.example.busbooking.dto.booking.response.BookingResponse;
 import com.example.busbooking.dto.trip.response.TripResponse;
+import com.example.busbooking.filter.BookingConcurrencyLimiter;
 import com.example.busbooking.security.JwtService;
 import com.example.busbooking.service.BookingService;
-import tools.jackson.databind.ObjectMapper;
-import org.junit.jupiter.api.*;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.MvcResult;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -23,6 +16,19 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.*;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -41,6 +47,9 @@ class TripBookingIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired JwtService jwt;
     @Autowired BookingService bookingService;
+    @Autowired BookingConcurrencyLimiter limiter;
+    @Autowired BookingConcurrencyProperties concurrency;
+    @Autowired MeterRegistry metrics;
     @Autowired ObjectMapper json;
     @Autowired StringRedisTemplate redis;
 
@@ -273,6 +282,46 @@ class TripBookingIntegrationTest {
     }
 
     @Test
+    void bookingLimitRejectsWritesButAllowsReadsAndReleasesPermits() throws Exception {
+        String token = "Bearer " + jwt.issue(userId).value();
+        var request = new BookingRequest(tripId, "Passenger", "0901234567", 1);
+        var booking = bookingService.create(userId, request);
+        String path = "/api/bookings/" + booking.id();
+        var active = metrics.get("booking.concurrency.active").gauge();
+        var rejected = metrics.get("booking.concurrency.rejected").counter();
+        double initialRejections = rejected.count();
+
+        // Hold all permits without tying up database connections.
+        var held = new java.util.ArrayList<MockHttpServletRequest>();
+        var response = new MockHttpServletResponse();
+        try {
+            for (int i = 0; i < concurrency.getMaxConcurrent(); i++) {
+                var write = new MockHttpServletRequest("POST", "/api/bookings");
+                limiter.preHandle(write, response, this);
+                held.add(write);
+            }
+            assertThat(active.value()).isEqualTo(concurrency.getMaxConcurrent());
+            mvc.perform(post("/api/bookings").header("Authorization", token)
+                            .contentType(APPLICATION_JSON).content(json.writeValueAsString(request)))
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(header().string("Retry-After", "1"))
+                    .andExpect(jsonPath("$.error").value("BOOKING_BUSY"));
+            mvc.perform(delete(path).header("Authorization", token))
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(jsonPath("$.error").value("BOOKING_BUSY"));
+            mvc.perform(get(path).header("Authorization", token))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CONFIRMED"));
+            assertThat(rejected.count()).isEqualTo(initialRejections + 2);
+        } finally {
+            held.forEach(write -> limiter.afterCompletion(write, response, this, null));
+        }
+        mvc.perform(delete(path).header("Authorization", token)).andExpect(status().isOk());
+        assertThat(active.value()).isZero();
+        assertThat(jdbc.queryForObject("SELECT available_seats FROM trips WHERE id = ?", Integer.class, tripId))
+                .isEqualTo(4);
+    }
+
+    @Test
     @Order(5)
     void concurrentRequestsCannotOversellSeats() throws Exception {
         jdbc.update("UPDATE trips SET available_seats = 1 WHERE id = ?", tripId);
@@ -303,7 +352,7 @@ class TripBookingIntegrationTest {
     @Order(6)
     void bookingSaveFailureRollsBackSeatReservation() {
         assertThatThrownBy(() -> bookingService.create(
-                userId, tripId, " ", "0901234567", 1))
+                userId, new BookingRequest(tripId, " ", "0901234567", 1)))
                 .isInstanceOf(DataIntegrityViolationException.class);
 
         assertThat(jdbc.queryForObject("SELECT available_seats FROM trips WHERE id = ?", Integer.class, tripId))

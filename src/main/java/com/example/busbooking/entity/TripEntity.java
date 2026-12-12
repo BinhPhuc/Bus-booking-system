@@ -2,28 +2,28 @@ package com.example.busbooking.entity;
 
 import com.example.busbooking.enums.TripStatus;
 import jakarta.persistence.*;
+import org.hibernate.annotations.DynamicUpdate;
+import org.hibernate.annotations.OptimisticLockType;
+import org.hibernate.annotations.OptimisticLocking;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "trips")
+@DynamicUpdate
+// Include the previous seat count in the UPDATE if this trip was read before taking the lock.
+@OptimisticLocking(type = OptimisticLockType.DIRTY)
 public class TripEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "route_id", nullable = false)
-    private Long routeId;
-
-    @Column(name = "vehicle_id", nullable = false)
-    private Long vehicleId;
-
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "route_id", insertable = false, updatable = false)
+    @JoinColumn(name = "route_id", nullable = false)
     private RouteEntity route;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "vehicle_id", insertable = false, updatable = false)
+    @JoinColumn(name = "vehicle_id", nullable = false)
     private VehicleEntity vehicle;
 
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
@@ -45,13 +45,10 @@ public class TripEntity {
     @Column(nullable = false)
     private TripStatus status;
 
-    public TripEntity() {
-    }
-
-    public void updateDetails(Long routeId, Long vehicleId, LocalDateTime departureTime,
+    public void updateDetails(RouteEntity route, VehicleEntity vehicle, LocalDateTime departureTime,
                               LocalDateTime arrivalTime, BigDecimal price, int availableSeats, TripStatus status) {
-        this.routeId = routeId;
-        this.vehicleId = vehicleId;
+        this.route = route;
+        this.vehicle = vehicle;
         this.departureTime = departureTime;
         this.arrivalTime = arrivalTime;
         this.price = price;
@@ -59,9 +56,11 @@ public class TripEntity {
         this.status = status;
     }
 
+    public void reserveSeats(int quantity) { availableSeats -= quantity; }
+    public void restoreSeats(int quantity) { availableSeats += quantity; }
+    public void cancel() { status = TripStatus.CANCELLED; }
+
     public Long getId() { return id; }
-    public Long getRouteId() { return routeId; }
-    public Long getVehicleId() { return vehicleId; }
     public LocalDateTime getDepartureTime() { return departureTime; }
     public LocalDateTime getArrivalTime() { return arrivalTime; }
     public BigDecimal getPrice() { return price; }

@@ -2,10 +2,12 @@ package com.example.busbooking.entity;
 
 import com.example.busbooking.enums.BookingStatus;
 import jakarta.persistence.*;
+import org.hibernate.annotations.DynamicUpdate;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
+@DynamicUpdate
 @Table(name = "bookings", uniqueConstraints = @UniqueConstraint(name = "uk_bookings_code", columnNames = "booking_code"))
 public class BookingEntity {
     @Id
@@ -33,7 +35,21 @@ public class BookingEntity {
     @Column(name = "booked_at", nullable = false)
     private LocalDateTime bookedAt;
 
-    public BookingEntity() {}
+    protected BookingEntity() {}
+
+    public BookingEntity(String bookingCode, Long userId, Long tripId, String passengerName,
+                         String passengerPhone, int quantity, BigDecimal unitPrice, LocalDateTime bookedAt) {
+        this.bookingCode = bookingCode;
+        this.userId = userId;
+        this.tripId = tripId;
+        this.passengerName = passengerName;
+        this.passengerPhone = passengerPhone;
+        this.quantity = quantity;
+        this.unitPrice = unitPrice;
+        this.totalAmount = unitPrice.multiply(BigDecimal.valueOf(quantity));
+        this.status = BookingStatus.CONFIRMED;
+        this.bookedAt = bookedAt;
+    }
 
     public Long getId() { return id; }
     public String getBookingCode() { return bookingCode; }
@@ -47,14 +63,7 @@ public class BookingEntity {
     public BookingStatus getStatus() { return status; }
     public LocalDateTime getBookedAt() { return bookedAt; }
 
-    public void setBookingCode(String bookingCode) { this.bookingCode = bookingCode; }
-    public void setUserId(Long userId) { this.userId = userId; }
-    public void setTripId(Long tripId) { this.tripId = tripId; }
+    public void cancel() { status = BookingStatus.CANCELLED; }
     public void setPassengerName(String passengerName) { this.passengerName = passengerName; }
     public void setPassengerPhone(String passengerPhone) { this.passengerPhone = passengerPhone; }
-    public void setQuantity(int quantity) { this.quantity = quantity; }
-    public void setUnitPrice(BigDecimal unitPrice) { this.unitPrice = unitPrice; }
-    public void setTotalAmount(BigDecimal totalAmount) { this.totalAmount = totalAmount; }
-    public void setStatus(BookingStatus status) { this.status = status; }
-    public void setBookedAt(LocalDateTime bookedAt) { this.bookedAt = bookedAt; }
 }

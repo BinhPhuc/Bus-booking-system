@@ -1,8 +1,6 @@
 package com.example.busbooking.dto.trip.response;
 
-import com.example.busbooking.domain.model.RouteSummary;
-import com.example.busbooking.domain.model.Trip;
-import com.example.busbooking.domain.model.VehicleSummary;
+import com.example.busbooking.entity.TripEntity;
 import com.example.busbooking.enums.TripStatus;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -26,36 +24,17 @@ public record TripResponse(
     public record RouteDetails(String origin, String destination, int estimatedDurationMinutes) {}
     public record VehicleDetails(String vehicleType, int seatCapacity, String operatorName) {}
 
-    public static TripResponse from(Trip trip) {
-        if (trip == null) {
-            return null;
-        }
+    public static TripResponse from(TripEntity trip) {
+        var route = trip.getRoute();
+        var vehicle = trip.getVehicle();
+        var routeDetails = new RouteDetails(route.getOrigin().getName(), route.getDestination().getName(),
+                route.getEstimatedDurationMinutes());
+        var vehicleDetails = new VehicleDetails(vehicle.getVehicleType(), vehicle.getSeatCapacity(),
+                vehicle.getOperator().getName());
 
-        return new TripResponse(
-                trip.getId(),
-                trip.getRouteId(),
-                trip.getVehicleId(),
-                toRouteDetails(trip.getRoute()),
-                toVehicleDetails(trip.getVehicle()),
-                trip.getRoute() == null ? null : trip.getRoute().origin(),
-                trip.getRoute() == null ? null : trip.getRoute().destination(),
-                trip.getVehicle() == null ? null : trip.getVehicle().vehicleType(),
-                trip.getVehicle() == null ? null : trip.getVehicle().operatorName(),
-                trip.getDepartureTime(),
-                trip.getArrivalTime(),
-                trip.getPrice(),
-                trip.getAvailableSeats(),
-                trip.getStatus()
-        );
-    }
-
-    private static RouteDetails toRouteDetails(RouteSummary route) {
-        return route == null ? null : new RouteDetails(
-                route.origin(), route.destination(), route.estimatedDurationMinutes());
-    }
-
-    private static VehicleDetails toVehicleDetails(VehicleSummary vehicle) {
-        return vehicle == null ? null : new VehicleDetails(
-                vehicle.vehicleType(), vehicle.seatCapacity(), vehicle.operatorName());
+        return new TripResponse(trip.getId(), route.getId(), vehicle.getId(), routeDetails, vehicleDetails,
+                routeDetails.origin(), routeDetails.destination(), vehicleDetails.vehicleType(),
+                vehicleDetails.operatorName(), trip.getDepartureTime(), trip.getArrivalTime(),
+                trip.getPrice(), trip.getAvailableSeats(), trip.getStatus());
     }
 }

@@ -17,8 +17,8 @@ Giữ hợp đồng REST, phân quyền, quy tắc nghiệp vụ và schema hi�
 ## Tiến độ và cách tiếp tục
 
 - **Mốc khảo sát** — Nhánh `dev` tại `079c111`.
-- **Trạng thái** — Hoàn thành đợt 2 ngày 13/12/2026. Nhà xe, xe và tuyến đã dùng trực tiếp Spring Data JPA. Cả 286 test đều đạt.
-- **Việc tiếp theo** — Đợt 3. Kiểm tra nhánh và workspace, khởi động môi trường test theo đợt 0 rồi đối chiếu các truy vấn và khóa dòng trong `TripRepositoryAdapter` và `BookingRepositoryAdapter` trước khi chuyển hai service.
+- **Trạng thái** — Hoàn thành đợt 3 ngày 13/12/2026 trên nhánh `refactor/simplify-mvc-architecture`, bắt đầu từ `3d5b647`. Cả 290 test đều đạt.
+- **Việc tiếp theo** — Đợt 4. Kiểm tra nhánh và workspace, khởi động môi trường test theo đợt 0 rồi rà soát các luồng dùng chung repository người dùng và vai trò trước khi chuyển xác thực, phân quyền và email.
 
 Đầu mỗi phiên, đọc mục này, kiểm tra `git status` và đối chiếu mã nguồn với ô chưa hoàn thành đầu tiên. Khi hoàn tất từng việc, đổi `[ ]` thành `[x]`. Ghi kết quả kiểm thử ngay dưới đợt tương ứng, gồm lệnh đã chạy, số test đạt, lỗi và phần còn thiếu. Cuối phiên, cập nhật **Trạng thái** và **Việc tiếp theo** để lần sau tiếp tục đúng chỗ. Giữ ô kiểm chứng ở trạng thái mở nếu chưa chạy được hoặc còn lỗi.
 
@@ -84,11 +84,21 @@ Trong đợt 2–4, chuyển từng nhóm còn dùng `business/port`, `data/adap
 
 ## Đợt 3 — Chuyến xe, đặt vé và hủy vé
 
-- [ ] Chuyển `TripService` và `BookingService` sang dùng trực tiếp `TripRepository` và `BookingRepository`. Gỡ các port và adapter tương ứng, chuyển các kiểm tra trong `TripRepositoryAdapterTest` sang nơi chứa logic mới.
-- [ ] Giữ bộ lọc ngày theo múi giờ Việt Nam, phân trang, truy vấn đếm và việc tải lại quan hệ khi đổi tuyến hoặc xe. Kiểm tra cache tìm chuyến theo từng trang, TTL 45 giây và trường hợp sắp khởi hành.
-- [ ] Giữ PostgreSQL làm nguồn xác thực số ghế khi ghi. Bảo toàn thứ tự khóa dòng, cập nhật ghế và ghi booking trong cùng giao dịch cho cả đặt và hủy vé.
-- [ ] Kiểm tra giới hạn đặt vé đồng thời và metric thời gian chờ khóa. Chạy test service, controller, quản trị chuyến và `TripBookingIntegrationTest`.
-- [ ] Xác minh đặt đồng thời không bán vượt ghế, hủy chỉ hoàn ghế một lần, lưu vé thất bại sẽ rollback số ghế và dữ liệu cache cũ không quyết định kết quả đặt vé.
+- [x] Chuyển `TripService` và `BookingService` sang dùng trực tiếp `TripRepository` và `BookingRepository`. Gỡ các port và adapter tương ứng, chuyển các kiểm tra trong `TripRepositoryAdapterTest` sang nơi chứa logic mới.
+- [x] Giữ bộ lọc ngày theo múi giờ Việt Nam, phân trang, truy vấn đếm và việc tải lại quan hệ khi đổi tuyến hoặc xe. Kiểm tra cache tìm chuyến theo từng trang, TTL 45 giây và trường hợp sắp khởi hành.
+- [x] Giữ PostgreSQL làm nguồn xác thực số ghế khi ghi. Bảo toàn thứ tự khóa dòng, cập nhật ghế và ghi booking trong cùng giao dịch cho cả đặt và hủy vé.
+- [x] Kiểm tra giới hạn đặt vé đồng thời và metric thời gian chờ khóa. Chạy test service, controller, quản trị chuyến và `TripBookingIntegrationTest`.
+- [x] Xác minh đặt đồng thời không bán vượt ghế, hủy chỉ hoàn ghế một lần, lưu vé thất bại sẽ rollback số ghế và dữ liệu cache cũ không quyết định kết quả đặt vé.
+
+### Kết quả đợt 3 ngày 13/12/2026
+
+- **Cấu trúc** — `TripService` và `BookingService` dùng trực tiếp [TripRepository](src/main/java/com/example/busbooking/repository/TripRepository.java) và [BookingRepository](src/main/java/com/example/busbooking/repository/BookingRepository.java). Đã gỡ 2 port, 2 adapter, 2 mapper và 4 model trùng dữ liệu. Chuyển các kiểm tra khoảng ngày từ `TripRepositoryAdapterTest` sang `TripServiceTest`. Giữ nguyên schema.
+- **Tìm chuyến** — `TripService` đọc cache theo bộ lọc và trang. Đã kiểm tra giờ Việt Nam, khoảng từ đầu ngày đến trước đầu ngày tiếp theo, phân trang và tổng kết quả. Redis giữ TTL 45 giây và bỏ qua trang có chuyến sắp khởi hành. Khi đổi tuyến hoặc xe, phản hồi và khóa ngoại trong PostgreSQL đều phản ánh quan hệ mới.
+- **Giao dịch** — Test mới tái hiện lỗi JPA trả về 10 ghế sau khi đã đặt 3 trong 10 ghế trong cùng giao dịch. Đã thay câu lệnh cập nhật hàng loạt bằng thay đổi trên `TripEntity` đang khóa rồi gọi `flush()` trước khi ghi vé. SQL cập nhật ghế kiểm tra cả ID và số ghế trước đó. Đặt rồi hủy trong cùng giao dịch cho kết quả 10 → 7 → 10.
+- **Tranh chấp** — Khi đặt, khóa dòng chuyến. Khi hủy, khóa vé rồi khóa chuyến. Các test xác nhận chỉ một người đặt được ghế cuối, hai giao dịch hủy cùng vé chỉ hoàn ghế một lần, lỗi lưu vé hoàn tác số ghế và cache cũ không quyết định kết quả đặt vé. Đã kiểm tra timer `booking.trip.lock.wait` cho cả hai thao tác. Khi hết lượt ghi, POST và DELETE trả HTTP 503 với `BOOKING_BUSY`, GET vẫn đọc được vé.
+- **Kiểm thử đợt 3** — `./mvnw -B -ntp test -Dtest=TripServiceTest,AdminTripServiceTest,BookingServiceTest,AdminBookingServiceTest,BookingControllerTest,AdminManagementIntegrationTest,TripBookingIntegrationTest -Dlogging.level.org.hibernate.SQL=DEBUG` đạt **85/85**. Đã đối chiếu SQL khóa dòng và điều kiện ghi số ghế.
+- **Kiểm thử toàn dự án** — `./mvnw -B -ntp clean test` đạt **290/290** trên 37 lớp, 0 thất bại, 0 lỗi, 0 bỏ qua. OpenAPI trước và sau khớp cả 25 đường dẫn, 40 thao tác và 34 schema khi bỏ qua `servers` do cổng tạm khác nhau. Đã dừng hai container test tạm.
+- **Còn lại ở đợt 5** — Đo lại RPS, p95 và tỷ lệ lỗi theo baseline pha 2 vì truy vấn tìm chuyến và cách ghi ghế đã thay đổi.
 
 ## Đợt 4 — Tài khoản, phân quyền và email
 

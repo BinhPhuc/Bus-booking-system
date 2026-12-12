@@ -1,6 +1,5 @@
 package com.example.busbooking.controller;
 
-import com.example.busbooking.domain.model.Booking;
 import com.example.busbooking.dto.booking.request.BookingRequest;
 import com.example.busbooking.dto.booking.response.BookingHistoryResponse;
 import com.example.busbooking.dto.booking.response.BookingResponse;
@@ -34,8 +33,8 @@ class BookingControllerTest {
     @InjectMocks
     private BookingController bookingController;
 
-    private Booking booking(Long id, BookingStatus status) {
-        return new Booking(id, "BK-" + id, 7L, 15L, "Nguyen Van A", "0901234567", 2,
+    private BookingResponse booking(Long id, BookingStatus status) {
+        return new BookingResponse(id, "BK-" + id, 15L, "Nguyen Van A", "0901234567", 2,
                 BigDecimal.valueOf(100000), BigDecimal.valueOf(200000), status,
                 LocalDateTime.of(2026, 12, 1, 8, 0));
     }
@@ -50,24 +49,22 @@ class BookingControllerTest {
     @Test
     void create_withAuthenticatedUser_shouldReturn201() {
         BookingRequest request = new BookingRequest(15L, "Nguyen Van A", "0901234567", 2);
-        Booking booking = booking(100L, BookingStatus.CONFIRMED);
+        BookingResponse booking = booking(100L, BookingStatus.CONFIRMED);
         Authentication auth = authentication("7", "ROLE_USER");
 
-        when(bookingService.create(7L, 15L, "Nguyen Van A", "0901234567", 2))
+        when(bookingService.create(7L, request))
                 .thenReturn(booking);
 
         ResponseEntity<BookingResponse> result = bookingController.create(request, auth);
 
         assertEquals(HttpStatus.CREATED, result.getStatusCode());
-        assertEquals(new BookingResponse(100L, "BK-100", 15L, "Nguyen Van A", "0901234567", 2,
-                booking.getUnitPrice(), booking.getTotalAmount(), BookingStatus.CONFIRMED, booking.getBookedAt()),
-                result.getBody());
-        verify(bookingService).create(7L, 15L, "Nguyen Van A", "0901234567", 2);
+        assertEquals(booking, result.getBody());
+        verify(bookingService).create(7L, request);
     }
 
     @Test
     void get_asOwner_shouldReturnBooking() {
-        Booking booking = booking(100L, BookingStatus.CONFIRMED);
+        BookingResponse booking = booking(100L, BookingStatus.CONFIRMED);
         when(bookingService.get(7L, false, 100L)).thenReturn(booking);
 
         BookingResponse result = bookingController.get(100L, authentication("7", "ROLE_USER"));
@@ -78,7 +75,7 @@ class BookingControllerTest {
 
     @Test
     void get_asAdmin_shouldPassAdminFlag() {
-        Booking booking = booking(100L, BookingStatus.CONFIRMED);
+        BookingResponse booking = booking(100L, BookingStatus.CONFIRMED);
         when(bookingService.get(1L, true, 100L)).thenReturn(booking);
 
         bookingController.get(100L, authentication("1", "ROLE_ADMIN"));
@@ -88,7 +85,7 @@ class BookingControllerTest {
 
     @Test
     void cancel_asOwner_shouldCallServiceAndReturnResponse() {
-        Booking cancelled = booking(100L, BookingStatus.CANCELLED);
+        BookingResponse cancelled = booking(100L, BookingStatus.CANCELLED);
         when(bookingService.cancel(7L, false, 100L)).thenReturn(cancelled);
 
         BookingResponse result = bookingController.cancel(100L, authentication("7", "ROLE_USER"));
@@ -100,8 +97,10 @@ class BookingControllerTest {
 
     @Test
     void history_shouldReturnCurrentUsersBookings() {
-        Booking booking1 = booking(101L, BookingStatus.CONFIRMED);
-        Booking booking2 = booking(102L, BookingStatus.CANCELLED);
+        var booking1 = mock(BookingHistoryResponse.class);
+        var booking2 = mock(BookingHistoryResponse.class);
+        when(booking1.id()).thenReturn(101L);
+        when(booking2.id()).thenReturn(102L);
         when(bookingService.history(7L)).thenReturn(List.of(booking1, booking2));
 
         List<BookingHistoryResponse> result = bookingController.history(authentication("7", "ROLE_USER"));

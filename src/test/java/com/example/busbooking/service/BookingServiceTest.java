@@ -1,28 +1,32 @@
 package com.example.busbooking.service;
 
-import com.example.busbooking.business.port.repository.BookingRepository;
-import com.example.busbooking.business.port.repository.TripRepository;
-import com.example.busbooking.domain.model.Booking;
-import com.example.busbooking.domain.model.Trip;
-import com.example.busbooking.domain.model.VehicleSummary;
+import com.example.busbooking.dto.booking.request.BookingRequest;
+import com.example.busbooking.dto.booking.response.BookingHistoryResponse;
+import com.example.busbooking.dto.booking.response.BookingResponse;
+import com.example.busbooking.entity.BookingEntity;
+import com.example.busbooking.entity.TripEntity;
+import com.example.busbooking.entity.VehicleEntity;
 import com.example.busbooking.enums.BookingStatus;
 import com.example.busbooking.enums.TripStatus;
 import com.example.busbooking.exception.BusinessException;
 import com.example.busbooking.exception.ForbiddenOperationException;
 import com.example.busbooking.exception.InsufficientSeatsException;
 import com.example.busbooking.exception.ResourceNotFoundException;
+import com.example.busbooking.repository.BookingRepository;
+import com.example.busbooking.repository.TripRepository;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
-import io.micrometer.core.instrument.MeterRegistry;
-import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.mockito.junit.jupiter.MockitoExtension;
-import java.math.BigDecimal;
-import java.util.List;
-import java.util.Optional;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -49,22 +53,23 @@ class BookingServiceTest {
 
     @Test
     void create_whenValid_shouldSaveConfirmedBookingAndDecreaseSeats() {
-        Trip trip = mock(Trip.class);
+        TripEntity trip = mock(TripEntity.class);
         when(tripRepository.findByIdForUpdate(TRIP_ID)).thenReturn(Optional.of(trip));
         when(trip.getStatus()).thenReturn(TripStatus.SCHEDULED);
         when(trip.getAvailableSeats()).thenReturn(5);
         when(trip.getPrice()).thenReturn(new BigDecimal("150000"));
-        when(tripRepository.updateAvailableSeats(TRIP_ID, -2)).thenReturn(true);
 
-        Booking savedBooking = mock(Booking.class);
-        when(bookingRepository.save(any(Booking.class))).thenReturn(savedBooking);
+        when(bookingRepository.save(any(BookingEntity.class))).thenAnswer(call -> call.getArgument(0));
 
-        Booking result = bookingService.create(USER_ID, TRIP_ID, "Nguyen Van A", "0901234567", 2);
+        BookingResponse result = bookingService.create(USER_ID, new BookingRequest(TRIP_ID, "Nguyen Van A", "0901234567", 2));
 
-        assertSame(savedBooking, result);
-        ArgumentCaptor<Booking> captor = ArgumentCaptor.forClass(Booking.class);
-        verify(bookingRepository).save(captor.capture());
-        Booking newBooking = captor.getValue();
+        ArgumentCaptor<BookingEntity> captor = ArgumentCaptor.forClass(BookingEntity.class);
+        var order = inOrder(tripRepository, trip, bookingRepository);
+        order.verify(tripRepository).findByIdForUpdate(TRIP_ID);
+        order.verify(trip).reserveSeats(2);
+        order.verify(tripRepository).flush();
+        order.verify(bookingRepository).save(captor.capture());
+        BookingEntity newBooking = captor.getValue();
         assertEquals(USER_ID, newBooking.getUserId());
         assertEquals(TRIP_ID, newBooking.getTripId());
         assertEquals(2, newBooking.getQuantity());
@@ -73,13 +78,14 @@ class BookingServiceTest {
         assertEquals(BookingStatus.CONFIRMED, newBooking.getStatus());
         assertNotNull(newBooking.getBookingCode());
         assertTrue(newBooking.getBookingCode().startsWith("BK-"));
-        verify(tripRepository).updateAvailableSeats(TRIP_ID, -2);
+        assertEquals(BookingResponse.from(newBooking), result);
+        assertEquals(1, meterRegistry.get("booking.trip.lock.wait").tag("operation", "create").timer().count());
     }
 
     @Test
     void create_whenQuantityIsZero_shouldRejectWithoutAccessingDatabase() {
         BusinessException exception = assertThrows(BusinessException.class,
-                () -> bookingService.create(USER_ID, TRIP_ID, "A", "0901234567", 0));
+                () -> bookingService.create(USER_ID, new BookingRequest(TRIP_ID, "A", "0901234567", 0)));
 
         assertEquals("Quantity must be greater than zero", exception.getMessage());
         verifyNoInteractions(tripRepository, bookingRepository);
@@ -90,60 +96,60 @@ class BookingServiceTest {
         when(tripRepository.findByIdForUpdate(TRIP_ID)).thenReturn(Optional.empty());
 
         assertThrows(ResourceNotFoundException.class,
-                () -> bookingService.create(USER_ID, TRIP_ID, "A", "0901234567", 1));
+                () -> bookingService.create(USER_ID, new BookingRequest(TRIP_ID, "A", "0901234567", 1)));
         verifyNoInteractions(bookingRepository);
     }
 
     @Test
     void create_whenTripIsNotScheduled_shouldReject() {
-        Trip trip = mock(Trip.class);
+        TripEntity trip = mock(TripEntity.class);
         when(tripRepository.findByIdForUpdate(TRIP_ID)).thenReturn(Optional.of(trip));
         when(trip.getStatus()).thenReturn(TripStatus.CANCELLED);
 
         assertThrows(BusinessException.class,
-                () -> bookingService.create(USER_ID, TRIP_ID, "A", "0901234567", 1));
-        verify(tripRepository, never()).updateAvailableSeats(anyLong(), anyInt());
+                () -> bookingService.create(USER_ID, new BookingRequest(TRIP_ID, "A", "0901234567", 1)));
+        verify(trip, never()).reserveSeats(anyInt());
         verifyNoInteractions(bookingRepository);
     }
 
     @Test
     void create_whenNotEnoughSeats_shouldReject() {
-        Trip trip = mock(Trip.class);
+        TripEntity trip = mock(TripEntity.class);
         when(tripRepository.findByIdForUpdate(TRIP_ID)).thenReturn(Optional.of(trip));
         when(trip.getStatus()).thenReturn(TripStatus.SCHEDULED);
         when(trip.getAvailableSeats()).thenReturn(1);
 
         assertThrows(InsufficientSeatsException.class,
-                () -> bookingService.create(USER_ID, TRIP_ID, "A", "0901234567", 2));
-        verify(tripRepository, never()).updateAvailableSeats(anyLong(), anyInt());
+                () -> bookingService.create(USER_ID, new BookingRequest(TRIP_ID, "A", "0901234567", 2)));
+        verify(trip, never()).reserveSeats(anyInt());
         verifyNoInteractions(bookingRepository);
     }
 
     @Test
     void create_whenSeatUpdateFails_shouldRejectWithoutSaving() {
-        Trip trip = mock(Trip.class);
+        TripEntity trip = mock(TripEntity.class);
         when(tripRepository.findByIdForUpdate(TRIP_ID)).thenReturn(Optional.of(trip));
         when(trip.getStatus()).thenReturn(TripStatus.SCHEDULED);
         when(trip.getAvailableSeats()).thenReturn(3);
-        when(tripRepository.updateAvailableSeats(TRIP_ID, -2)).thenReturn(false);
+        doThrow(new DataIntegrityViolationException("Seat write failed")).when(tripRepository).flush();
 
-        assertThrows(InsufficientSeatsException.class,
-                () -> bookingService.create(USER_ID, TRIP_ID, "A", "0901234567", 2));
+        assertThrows(DataIntegrityViolationException.class,
+                () -> bookingService.create(USER_ID, new BookingRequest(TRIP_ID, "A", "0901234567", 2)));
         verifyNoInteractions(bookingRepository);
     }
 
     @Test
     void get_whenOwnerRequestsBooking_shouldReturnBooking() {
-        Booking booking = mock(Booking.class);
+        BookingEntity booking = mock(BookingEntity.class);
         when(bookingRepository.findById(BOOKING_ID)).thenReturn(Optional.of(booking));
         when(booking.getUserId()).thenReturn(USER_ID);
 
-        assertSame(booking, bookingService.get(USER_ID, false, BOOKING_ID));
+        assertEquals(BookingResponse.from(booking), bookingService.get(USER_ID, false, BOOKING_ID));
     }
 
     @Test
     void get_whenAnotherUserRequestsBooking_shouldThrowForbidden() {
-        Booking booking = mock(Booking.class);
+        BookingEntity booking = mock(BookingEntity.class);
         when(bookingRepository.findById(BOOKING_ID)).thenReturn(Optional.of(booking));
         when(booking.getUserId()).thenReturn(2L);
 
@@ -153,60 +159,63 @@ class BookingServiceTest {
 
     @Test
     void get_whenAdminRequestsBooking_shouldReturnBooking() {
-        Booking booking = mock(Booking.class);
+        BookingEntity booking = mock(BookingEntity.class);
         when(bookingRepository.findById(BOOKING_ID)).thenReturn(Optional.of(booking));
 
-        assertSame(booking, bookingService.get(USER_ID, true, BOOKING_ID));
+        assertEquals(BookingResponse.from(booking), bookingService.get(USER_ID, true, BOOKING_ID));
     }
 
     @Test
     void history_shouldReturnUserBookings() {
-        List<Booking> bookings = List.of(mock(Booking.class), mock(Booking.class));
-        when(bookingRepository.findByUserId(USER_ID)).thenReturn(bookings);
+        List<BookingEntity> bookings = List.of(mock(BookingEntity.class), mock(BookingEntity.class));
+        when(bookingRepository.findAllByUserIdOrderByBookedAtDesc(USER_ID)).thenReturn(bookings);
 
-        assertSame(bookings, bookingService.history(USER_ID));
-        verify(bookingRepository).findByUserId(USER_ID);
+        when(bookings.get(0).getId()).thenReturn(BOOKING_ID);
+        when(bookings.get(1).getId()).thenReturn(BOOKING_ID + 1);
+        assertEquals(List.of(BOOKING_ID, BOOKING_ID + 1),
+                bookingService.history(USER_ID).stream().map(BookingHistoryResponse::id).toList());
+        verify(bookingRepository).findAllByUserIdOrderByBookedAtDesc(USER_ID);
     }
 
     @Test
     void cancel_whenOwnerCancelsConfirmedBooking_shouldRestoreSeatsAndUpdateStatus() {
-        Booking booking = mock(Booking.class);
-        Trip trip = mock(Trip.class);
+        var booking = new BookingEntity("BK-100", USER_ID, TRIP_ID, "Passenger", "0901234567", 2,
+                BigDecimal.TEN, java.time.LocalDateTime.now());
+        var trip = mock(TripEntity.class);
         when(bookingRepository.findByIdForUpdate(BOOKING_ID)).thenReturn(Optional.of(booking));
-        when(booking.getUserId()).thenReturn(USER_ID);
-        when(booking.getStatus()).thenReturn(BookingStatus.CONFIRMED);
-        when(booking.getTripId()).thenReturn(TRIP_ID);
-        when(booking.getQuantity()).thenReturn(2);
         when(tripRepository.findByIdForUpdate(TRIP_ID)).thenReturn(Optional.of(trip));
         when(trip.getAvailableSeats()).thenReturn(3);
-        when(trip.getVehicle()).thenReturn(new VehicleSummary("SLEEPER", 10, "Operator"));
-        when(tripRepository.updateAvailableSeats(TRIP_ID, 2)).thenReturn(true);
-        Booking cancelledBooking = mock(Booking.class);
-        when(bookingRepository.updateStatus(BOOKING_ID, BookingStatus.CANCELLED))
-                .thenReturn(cancelledBooking);
+        var vehicle = mock(VehicleEntity.class);
+        when(trip.getVehicle()).thenReturn(vehicle);
+        when(vehicle.getSeatCapacity()).thenReturn(10);
 
-        Booking result = bookingService.cancel(USER_ID, false, BOOKING_ID);
+        BookingResponse result = bookingService.cancel(USER_ID, false, BOOKING_ID);
 
-        assertSame(cancelledBooking, result);
-        verify(tripRepository).updateAvailableSeats(TRIP_ID, 2);
-        verify(bookingRepository).updateStatus(BOOKING_ID, BookingStatus.CANCELLED);
+        assertEquals(BookingStatus.CANCELLED, result.status());
+        var order = inOrder(bookingRepository, tripRepository, trip);
+        order.verify(bookingRepository).findByIdForUpdate(BOOKING_ID);
+        order.verify(tripRepository).findByIdForUpdate(TRIP_ID);
+        order.verify(trip).restoreSeats(2);
+        order.verify(tripRepository).flush();
+        assertEquals(BookingStatus.CANCELLED, booking.getStatus());
+        assertEquals(1, meterRegistry.get("booking.trip.lock.wait").tag("operation", "cancel").timer().count());
     }
 
     @Test
     void cancel_whenNotOwner_shouldThrowForbiddenAndNotRestoreSeats() {
-        Booking booking = mock(Booking.class);
+        BookingEntity booking = mock(BookingEntity.class);
         when(bookingRepository.findByIdForUpdate(BOOKING_ID)).thenReturn(Optional.of(booking));
         when(booking.getUserId()).thenReturn(2L);
 
         assertThrows(ForbiddenOperationException.class,
                 () -> bookingService.cancel(USER_ID, false, BOOKING_ID));
         verifyNoInteractions(tripRepository);
-        verify(bookingRepository, never()).updateStatus(anyLong(), any(BookingStatus.class));
+        verify(booking, never()).cancel();
     }
 
     @Test
     void cancel_whenAlreadyCancelled_shouldReject() {
-        Booking booking = mock(Booking.class);
+        BookingEntity booking = mock(BookingEntity.class);
         when(bookingRepository.findByIdForUpdate(BOOKING_ID)).thenReturn(Optional.of(booking));
         when(booking.getUserId()).thenReturn(USER_ID);
         when(booking.getStatus()).thenReturn(BookingStatus.CANCELLED);
@@ -214,13 +223,13 @@ class BookingServiceTest {
         assertThrows(BusinessException.class,
                 () -> bookingService.cancel(USER_ID, false, BOOKING_ID));
         verifyNoInteractions(tripRepository);
-        verify(bookingRepository, never()).updateStatus(anyLong(), any(BookingStatus.class));
+        verify(booking, never()).cancel();
     }
 
     @Test
     void cancel_whenSeatRestoreFails_shouldRejectWithoutUpdatingBooking() {
-        Booking booking = mock(Booking.class);
-        Trip trip = mock(Trip.class);
+        BookingEntity booking = mock(BookingEntity.class);
+        TripEntity trip = mock(TripEntity.class);
         when(bookingRepository.findByIdForUpdate(BOOKING_ID)).thenReturn(Optional.of(booking));
         when(booking.getUserId()).thenReturn(USER_ID);
         when(booking.getStatus()).thenReturn(BookingStatus.CONFIRMED);
@@ -228,18 +237,20 @@ class BookingServiceTest {
         when(booking.getQuantity()).thenReturn(2);
         when(tripRepository.findByIdForUpdate(TRIP_ID)).thenReturn(Optional.of(trip));
         when(trip.getAvailableSeats()).thenReturn(3);
-        when(trip.getVehicle()).thenReturn(new VehicleSummary("SLEEPER", 10, "Operator"));
-        when(tripRepository.updateAvailableSeats(TRIP_ID, 2)).thenReturn(false);
+        var vehicle = mock(VehicleEntity.class);
+        when(trip.getVehicle()).thenReturn(vehicle);
+        when(vehicle.getSeatCapacity()).thenReturn(10);
+        doThrow(new DataIntegrityViolationException("Seat write failed")).when(tripRepository).flush();
 
-        assertThrows(BusinessException.class,
+        assertThrows(DataIntegrityViolationException.class,
                 () -> bookingService.cancel(USER_ID, false, BOOKING_ID));
-        verify(bookingRepository, never()).updateStatus(anyLong(), any(BookingStatus.class));
+        verify(booking, never()).cancel();
     }
 
     @Test
     void cancel_whenRestoringWouldExceedVehicleCapacity_shouldRejectWithoutUpdating() {
-        Booking booking = mock(Booking.class);
-        Trip trip = mock(Trip.class);
+        BookingEntity booking = mock(BookingEntity.class);
+        TripEntity trip = mock(TripEntity.class);
         when(bookingRepository.findByIdForUpdate(BOOKING_ID)).thenReturn(Optional.of(booking));
         when(booking.getUserId()).thenReturn(USER_ID);
         when(booking.getStatus()).thenReturn(BookingStatus.CONFIRMED);
@@ -247,12 +258,14 @@ class BookingServiceTest {
         when(booking.getQuantity()).thenReturn(2);
         when(tripRepository.findByIdForUpdate(TRIP_ID)).thenReturn(Optional.of(trip));
         when(trip.getAvailableSeats()).thenReturn(9);
-        when(trip.getVehicle()).thenReturn(new VehicleSummary("SLEEPER", 10, "Operator"));
+        var vehicle = mock(VehicleEntity.class);
+        when(trip.getVehicle()).thenReturn(vehicle);
+        when(vehicle.getSeatCapacity()).thenReturn(10);
 
         assertThrows(BusinessException.class,
                 () -> bookingService.cancel(USER_ID, false, BOOKING_ID));
 
-        verify(tripRepository, never()).updateAvailableSeats(anyLong(), anyInt());
-        verify(bookingRepository, never()).updateStatus(anyLong(), any(BookingStatus.class));
+        verify(trip, never()).restoreSeats(anyInt());
+        verify(booking, never()).cancel();
     }
 }

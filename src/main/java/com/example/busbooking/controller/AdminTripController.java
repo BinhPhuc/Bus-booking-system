@@ -34,28 +34,27 @@ public class AdminTripController {
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate departureDate,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int limit) {
-        return PageResponse.from(service.listForAdmin(routeId, status, departureDate, PageResponse.request(page, limit))
-                .map(TripResponse::from));
+        return PageResponse.from(service.listForAdmin(routeId, status, departureDate, PageResponse.request(page, limit)));
     }
 
     @PostMapping
     @Operation(summary = "Create a scheduled trip using the vehicle capacity")
     @ApiResponse(responseCode = "201", description = "Scheduled trip created")
     public ResponseEntity<TripResponse> create(@Valid @RequestBody TripRequest request) {
-        var response = TripResponse.from(service.create(request));
+        var response = service.create(request);
         return ResponseEntity.created(URI.create("/api/trips/" + response.id())).body(response);
     }
 
     @PutMapping("/{tripId}")
     @Operation(summary = "Update a scheduled trip while preserving confirmed booked seats")
     public TripResponse update(@PathVariable Long tripId, @Valid @RequestBody TripRequest request) {
-        return TripResponse.from(service.update(tripId, request));
+        return service.update(tripId, request);
     }
 
     @DeleteMapping("/{tripId}")
     @Operation(summary = "Soft cancel a trip", description = "Phase 1: confirmed bookings cause 409. "
             + "No refunds or booking cancellation. Repeated cancellation returns the cancelled trip.")
     public TripResponse cancel(@PathVariable Long tripId) {
-        return TripResponse.from(service.cancel(tripId));
+        return service.cancel(tripId);
     }
 }
