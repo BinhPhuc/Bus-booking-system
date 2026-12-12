@@ -15,6 +15,7 @@ import com.example.busbooking.exception.VehicleInUseException;
 import com.example.busbooking.repository.OperatorRepository;
 import com.example.busbooking.repository.VehicleRepository;
 import com.example.busbooking.util.DatabaseConstraints;
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -23,14 +24,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Locale;
 
 @Service
+@RequiredArgsConstructor
 public class VehicleService {
     private final VehicleRepository vehicles;
     private final OperatorRepository operators;
-
-    public VehicleService(VehicleRepository vehicles, OperatorRepository operators) {
-        this.vehicles = vehicles;
-        this.operators = operators;
-    }
 
     @Transactional(readOnly = true)
     public Page<VehicleResponse> search(String query, Long operatorId, VehicleStatus status, Pageable pageable) {

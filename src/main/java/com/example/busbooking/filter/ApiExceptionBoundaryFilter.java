@@ -3,12 +3,13 @@ package com.example.busbooking.filter;
 import com.example.busbooking.exception.handler.ApiErrorWriter;
 import jakarta.servlet.*;
 import jakarta.servlet.http.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 
+@RequiredArgsConstructor
 public final class ApiExceptionBoundaryFilter extends OncePerRequestFilter {
     private final ApiErrorWriter errors;
-    public ApiExceptionBoundaryFilter(ApiErrorWriter errors) { this.errors = errors; }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)

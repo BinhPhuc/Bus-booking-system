@@ -1,19 +1,16 @@
 package com.example.busbooking.notification;
 
 import com.example.busbooking.exception.EmailDeliveryException;
+import lombok.RequiredArgsConstructor;
 import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import java.time.Instant;
 
+@RequiredArgsConstructor
 public final class SmtpEmailVerificationSender {
     private final JavaMailSender sender;
     private final String from;
-
-    public SmtpEmailVerificationSender(JavaMailSender sender, String from) {
-        this.sender = sender;
-        this.from = from;
-    }
 
     public void send(String email, String code, Instant expiresAt) {
         SimpleMailMessage message = new SimpleMailMessage();

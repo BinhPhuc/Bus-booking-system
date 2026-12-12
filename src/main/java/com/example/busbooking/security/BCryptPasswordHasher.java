@@ -1,19 +1,17 @@
 package com.example.busbooking.security;
 
 import com.example.busbooking.exception.InvalidAuthInputException;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
 
 @Component
+@RequiredArgsConstructor
 public class BCryptPasswordHasher {
     private static final Pattern BCRYPT_HASH = Pattern.compile("\\A\\$2[aby]\\$(0[4-9]|[12][0-9]|3[01])\\$[./A-Za-z0-9]{53}\\z");
     private final PasswordEncoder encoder;
-
-    public BCryptPasswordHasher(PasswordEncoder encoder) {
-        this.encoder = encoder;
-    }
 
     public String hash(String rawPassword) {
         if (!validLength(rawPassword)) {

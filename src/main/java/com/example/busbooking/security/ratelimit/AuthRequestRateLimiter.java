@@ -1,6 +1,8 @@
 package com.example.busbooking.security.ratelimit;
 
 import com.example.busbooking.config.AuthRateLimitProperties;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
 import java.time.*;
 import java.util.*;
 
@@ -48,9 +50,10 @@ public final class AuthRequestRateLimiter {
 
     public record Decision(boolean allowed, long retryAfterSeconds) { }
     private record Key(String address, String path) { }
+
+    @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class Window {
         private final Instant endsAt;
         private int count = 1;
-        private Window(Instant endsAt) { this.endsAt = endsAt; }
     }
 }

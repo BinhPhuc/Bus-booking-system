@@ -7,6 +7,7 @@ import com.example.busbooking.service.LocationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -15,12 +16,9 @@ import java.net.URI;
 @RestController
 @RequestMapping("/api/admin/locations")
 @SecurityRequirement(name = "bearerAuth")
+@RequiredArgsConstructor
 public class AdminLocationController {
     private final LocationService service;
-
-    public AdminLocationController(LocationService service) {
-        this.service = service;
-    }
 
     @GetMapping
     @Operation(summary = "List locations with optional text search")

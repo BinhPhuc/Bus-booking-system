@@ -14,20 +14,17 @@ import com.example.busbooking.service.AuthService;
 import com.example.busbooking.service.EmailVerificationService;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.*;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/auth")
+@RequiredArgsConstructor
 public class AuthController implements AuthApi {
     private final AuthService auth;
     private final EmailVerificationService verification;
-
-    public AuthController(AuthService auth, EmailVerificationService verification) {
-        this.auth = auth;
-        this.verification = verification;
-    }
 
     @Override
     @PostMapping("/register")

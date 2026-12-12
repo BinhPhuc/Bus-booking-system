@@ -1,124 +1,73 @@
-# Bus Booking System - Nền tảng đặt vé xe khách trực tuyến
+# Bus Booking System
 
-## 1. Tổng quan đề tài
+Backend REST đặt vé xe khách dùng Java 21, Spring Boot, PostgreSQL và Redis. Người dùng có thể tìm chuyến, đặt vé, xem lịch sử và hủy vé. Quản trị viên quản lý danh mục và lịch chạy.
 
-### 1.1. Bối cảnh
+[Chạy thử](#chạy-thử-với-docker-compose) · [Kiến trúc](docs/03-system-architecture.md) · [Đọc mã nguồn](docs/05-source-code-design.md) · [API](docs/04-api-design.md) · [Kết quả đo tải](load-tests/results/mvc/REPORT.md)
 
-Hiện nay, nhu cầu di chuyển bằng xe khách rất phổ biến. Tuy nhiên, việc quản lý thông tin chuyến xe, lịch trình, số ghế còn trống và đặt vé vẫn có thể gặp nhiều bất tiện nếu được thực hiện thông qua các phương thức thủ công (phương thức truyền thống).
+## Chạy thử với Docker Compose
 
-Về phía khách hàng, khó khăn trong việc tìm kiếm chuyến xe phù hợp và kiểm tra tình trạng ghế có thể mất nhiều thời gian, mất thời gian đi lại đến quầy để đặt vé.
+1. Tạo `.env` từ [`.env.example`](.env.example) nếu chưa có. Điền `JWT_SECRET` và `EMAIL_OTP_SECRET` bằng hai giá trị Base64 độc lập. Có thể chạy `openssl rand -base64 32` hai lần. Giữ các giá trị này trên máy.
+2. Từ thư mục gốc, chạy hai lệnh sau.
 
-Về phía nhà xe, việc quản lý chuyến xe, số lượng vé và thông tin hành khách cần đảm bảo tính chính xác, đặc biệt khi có nhiều yêu cầu đặt vé cùng lúc.
+```bash
+docker compose -f compose.yaml -f compose.app.yaml up -d --build
+docker compose -f compose.yaml -f compose.app.yaml ps -a
+```
 
-Vì vậy, hệ thống quản lý đặt vé xe khách trực tuyến được xây dựng nhằm cung cấp một nền tảng tập trung để người dùng tìm kiếm chuyến xe và thực hiện đặt vé, đồng thời hỗ trợ quản trị viên quản lý các dữ liệu cơ bản của hệ thống.
+[`compose.yaml`](compose.yaml) khởi động hạ tầng. [`compose.app.yaml`](compose.app.yaml) bổ sung Flyway, hai backend và nginx. Sau khi `migrate` thoát với mã 0 và cả hai backend báo `healthy`, có thể thử tìm chuyến.
 
-### 1.2. Vấn đề
+```bash
+curl -fsS 'http://localhost:8086/api/trips?page=0&limit=20'
+```
 
-Hệ thống tập trung giải quyết các vấn đề chính sau:
+Database mới có thể trả về `content: []`. Mở [Swagger UI](http://localhost:8086/swagger-ui/index.html) để đăng ký, lấy OTP trong [Mailpit](http://localhost:8025), xác minh email rồi đăng nhập. Khi chạy Java trực tiếp, backend dùng cổng `8085`. Xem [hướng dẫn chạy](docs/06-running-guide.md) để cấu hình môi trường và khởi tạo super admin.
 
-* Người dùng khó tìm kiếm và so sánh các chuyến xe phù hợp với nhu cầu di chuyển.
-* Thông tin về tuyến đường, thời gian khởi hành, giá vé và số ghế còn trống cần được quản lý tập trung.
-* Việc đặt vé thủ công gây khó khăn trong việc quản lý thông tin hành khách và số lượng vé.
-* Số lượng ghế còn trống cần được cập nhật sau khi có booking.
-* Người dùng cần có khả năng theo dõi các booking đã thực hiện.
-* Quản trị viên cần có khả năng quản lý dữ liệu của hệ thống.
+## Quyền truy cập
 
-## 2. Chức năng và phạm vi pha 1
+| Người gọi | Chức năng |
+| --- | --- |
+| Khách | Xem địa điểm, tìm và xem chuyến, đăng ký, xác minh email và đăng nhập |
+| `USER` | Quản lý hồ sơ, đặt vé, xem lịch sử, xem và hủy vé của mình |
+| `ADMIN` | Quản lý hồ sơ, nhà xe, xe, địa điểm, tuyến, chuyến và tra cứu hoặc hủy vé |
+| `SUPER_ADMIN` | Các chức năng quản trị và quyền đổi vai trò giữa `USER` và `ADMIN` |
 
-| Đối tượng | Chức năng chính |
-|---|---|
-| **Khách** | Tìm kiếm/xem chuyến xe, xem địa điểm, đăng ký và xác minh email bằng OTP |
-| **USER** | Đăng nhập, cập nhật hồ sơ, đặt vé, xem lịch sử và hủy booking của mình |
-| **ADMIN** | Quản lý nhà xe, phương tiện, địa điểm, tuyến đường, chuyến xe và tra cứu booking |
-| **SUPER_ADMIN** | Có quyền của ADMIN và được nâng/hạ vai trò `USER` ↔ `ADMIN` |
+## Đọc mã theo luồng yêu cầu
 
-
-## 3. Kiến trúc, công nghệ và tổ chức mã nguồn
-
-BusBooking là ứng dụng Spring Boot cung cấp REST API. Nhóm đang chuyển từng luồng sang **Controller → Service → Repository**. Với thao tác tạo địa điểm, controller nhận `LocationRequest`, service kiểm tra dữ liệu rồi gọi trực tiếp Spring Data JPA. Khi giao dịch thành công, service yêu cầu làm mới cache danh sách địa điểm.
+Mỗi endpoint nghiệp vụ đi qua ba tầng **Controller → Service → Repository**. Controller nhận HTTP và trả DTO. Service xử lý quy tắc nghiệp vụ, giao dịch và cache. Repository dùng Spring Data JPA hoặc `JdbcTemplate` để truy cập PostgreSQL.
 
 ```mermaid
 flowchart LR
-    Client --> Security[Spring Security]
-    Security --> C[AdminLocationController]
-    C --> S[LocationService]
-    S --> R[LocationRepository]
-    R --> DB[(PostgreSQL)]
-    S --> Cache[LocationListCache]
-    Cache --> Redis[(Redis)]
+    HTTP["POST /api/bookings"] --> C[BookingController]
+    C --> S[BookingService]
+    S -->|Khóa chuyến và ghi số ghế| T[TripRepository]
+    S -->|Lưu vé| B[BookingRepository]
+    T --> DB[(PostgreSQL)]
+    B --> DB
 ```
 
-```text
-src/main/java/com/example/busbooking/
-├── controller/    # REST endpoint và tài liệu OpenAPI trong docs/
-├── service/       # Nghiệp vụ và giao dịch
-├── repository/    # Truy vấn Spring Data JPA
-├── entity/        # Ánh xạ bảng PostgreSQL
-├── dto/           # request/ và response/ theo nghiệp vụ, common/ cho DTO dùng chung
-├── enums/         # Trạng thái và vai trò
-├── annotation/    # Annotation kiểm tra dữ liệu và validator/
-├── cache/         # Redis cho danh sách địa điểm và tìm chuyến
-├── config/        # Cấu hình Spring
-├── exception/     # Ngoại lệ và handler/ chuyển lỗi thành phản hồi HTTP
-├── filter/        # Bộ lọc HTTP và giới hạn đặt vé đồng thời
-├── security/      # JWT, BCrypt, HMAC OTP và giới hạn tần suất
-└── notification/  # Worker outbox và gửi email qua SMTP
+- **Đặt vé** — [BookingController](src/main/java/com/example/busbooking/controller/BookingController.java) gọi [BookingService](src/main/java/com/example/busbooking/service/BookingService.java). Service khóa dòng chuyến bằng [TripRepository](src/main/java/com/example/busbooking/repository/TripRepository.java), trừ ghế và lưu vé qua [BookingRepository](src/main/java/com/example/busbooking/repository/BookingRepository.java) trong cùng giao dịch.
+- **Tìm chuyến** — [TripService](src/main/java/com/example/busbooking/service/TripService.java) dùng Redis theo bộ lọc và trang trong tối đa 45 giây. Khi đặt vé, PostgreSQL quyết định số ghế còn trống.
+- **Xác minh email** — [EmailVerificationService](src/main/java/com/example/busbooking/service/EmailVerificationService.java) ghi tài khoản, yêu cầu xác minh và hàng đợi email cùng lúc. [EmailOutboxDispatcher](src/main/java/com/example/busbooking/service/EmailOutboxDispatcher.java) phát mã và gửi thư qua SMTP sau đó.
+
+Xem [bảng tra cứu theo nghiệp vụ](docs/05-source-code-design.md) để tìm các lớp liên quan và test tương ứng. [Tài liệu API](docs/04-api-design.md) mô tả 33 thao tác nghiệp vụ và các giới hạn của [bản OpenAPI](docs/openapi.json).
+
+## Kiểm thử và đóng gói
+
+Dùng JDK 21 và Maven Wrapper. [Profile test](src/main/resources/application-test.properties) mặc định kết nối PostgreSQL riêng tại `localhost:55433/busbooking_test` và Redis tại `localhost:6379`, database `1`. Xem [cấu hình CI](.github/workflows/ci.yml) để tạo môi trường tương ứng. Các test tích hợp tạo và xóa dữ liệu.
+
+```bash
+./mvnw -B -ntp test
+./mvnw -DskipTests clean package
 ```
 
-Các luồng đang chuyển đổi còn dùng `business/port/`, `data/adapter/`, `data/mapper/` và `domain/model/`. Xem tiến độ theo từng nhóm nghiệp vụ trong [PLAN.md](PLAN.md).
+Trên Windows, thay `./mvnw` bằng `.\mvnw.cmd`. Ba lớp `*SmokeIT` chạy riêng với Mailpit. Các lệnh và kết quả nghiệm thu nằm trong [PLAN.md](PLAN.md).
 
-| Thành phần | Công nghệ và cách sử dụng |
-|---|---|
-| Backend | **Java 21, Spring Boot**, build/chạy bằng Maven Wrapper |
-| Database | **PostgreSQL + Spring Data JPA**; **Flyway V1–V16** quản lý phiên bản schema |
-| Bảo mật | **Spring Security, JWT, BCrypt**, email OTP; phân quyền theo vai trò |
-| Tích hợp | **SMTP** gửi OTP; **Mailpit** hỗ trợ kiểm tra email khi phát triển |
-| API và kiểm thử | REST/JSON, Springdoc OpenAPI/Swagger, JUnit, Mockito, Locust |
-| Môi trường | Có thể dùng Docker cho PostgreSQL/Mailpit; cách chạy container phụ thuộc cấu hình repository |
+## Tài liệu hai pha
 
-## 4. Cấu hình và chạy nhanh (có thể xem chi tiết tại [Running Guide](docs/06-running-guide.md))
+| Chủ đề | Tài liệu |
+| --- | --- |
+| Bàn giao | [Phạm vi và yêu cầu](docs/01-overview-and-requirements.md) · [Thiết kế database](docs/02-database-design.md) · [Kết quả tải pha 1](load-tests/README.md) |
+| Cải thiện kiến trúc | [Kế hoạch pha 2](docs/07-phase-2-architecture-improvement.md) · [Đối chiếu tại `079c111`](README-phase2.md) · [Các migration Flyway](src/main/resources/db/migration/) |
+| Kiểm thử tải | [Baseline pha 2 trên Kaggle](load-tests/results/phase2_baseline/REPORT.md) · [Notebook](load-tests/notebook/busbooking-kaggle-cpu-test-phase2.ipynb) · [So sánh trước và sau refactor](load-tests/results/mvc/REPORT.md) |
 
-**Cần có:** JDK 21, PostgreSQL, SMTP (có thể dùng Mailpit) và source code chứa `pom.xml`, `mvnw.cmd`.
-
-1. Chuẩn bị database PostgreSQL và SMTP; xác nhận địa chỉ/cổng đang sử dụng.
-2. Cấu hình biến môi trường `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `EMAIL_OTP_SECRET` và `SMTP_*` theo [Running Guide](docs/06-running-guide.md). Hai secret phải độc lập; **Spring Boot chạy trực tiếp không tự đọc `.env`**.
-3. Từ thư mục gốc repository, chạy:
-
-   ```powershell
-   $env:API_DOCS_ENABLED = "true"
-   .\mvnw.cmd spring-boot:run
-   ```
-
-Khi kết nối database thành công, **Flyway kiểm tra/áp dụng các migration** khi ứng dụng khởi động. Với cấu hình local cổng `8085`, mở [Swagger UI](http://localhost:8085/swagger-ui/index.html) để thử API. Repository có `compose.yaml` cho PostgreSQL, backend và Mailpit; backend publish cổng `8086`. Xem cổng, bootstrap và cấu hình SMTP tại [Running Guide](docs/06-running-guide.md).
-
-## 5. API và kiểm thử
-
-- Tài liệu api đầy đủ: [thiết kế API](docs/04-api-design.md); Swagger cung cấp đặc tả tại `http://localhost:8085/v3/api-docs` khi backend chạy và docs được bật.
-- **File api json:** [api json file](docs/openapi.json)
-
-- **Kiểm thử tự động:** JUnit/Mockito và integration test; chạy `.\mvnw.cmd test` sau khi cấu hình **database test riêng** như Running Guide.
-- **Load test Pha 1 (Kaggle CPU, Locust):** tại 20 người dùng ảo, snapshot CSV ghi GET **2.834 request / 48,01 RPS**, POST **2.789 / 47,21 RPS**; console cuối lượt ghi tương ứng **2.864 / 48,05 RPS** và **2.816 / 47,16 RPS**. Cả hai nguồn ghi 0 lỗi; nguyên nhân chênh lệch và mốc thống kê chuẩn **chưa xác minh**. Đây là *baseline thử nghiệm*, không phải giới hạn hiệu năng của hệ thống. Xem [kết quả kiểm thử tải](load-tests/README.md).
-
-## 6. Tài liệu chi tiết và bàn giao Pha 2
-
-| Tài liệu | Nội dung |
-|---|---|
-| [1 Tổng quan và yêu cầu hệ thống](docs/01-overview-and-requirements.md) | Yêu cầu, actors, nghiệp vụ |
-| [2 Thiết kế database](docs/02-database-design.md) | ERD, ràng buộc, Flyway migrations |
-| [3 Kiến trúc hệ thống (pha 1)](docs/03-system-architecture.md) | Thành phần, kiến trúc và hướng phụ thuộc |
-| [4 Thiết kế API](docs/04-api-design.md) | Các API, phân quyền và hợp đồng |
-| [5 Tổ chức mã nguồn](docs/05-source-code-design.md) | Cấu trúc bàn giao pha 1 và trách nhiệm của từng thành phần |
-| [6 Hướng dẫn chạy](docs/06-running-guide.md) | Cấu hình, khởi chạy, kiểm tra và xử lý lỗi |
-| [7 Kết quả kiểm thử tải](load-tests/README.md) | Kết quả baseline Locust, CSV và console |
-| [8 Hướng dẫn kiểm thử tải](load-tests/scripts/load_testing.md) | Hướng dẫn chạy Locust, tạo fixture và phân tích kết quả |
-
-> **Lưu ý:** Không commit `.env`, mật khẩu, JWT/OTP secret hay dữ liệu cá nhân thật. Khi thay đổi database, tạo migration Flyway mới thay vì sửa migration đã áp dụng.
-
-### Gợi ý cải tiến cho Pha 2
-
-- **PostgreSQL và tìm kiếm chuyến xe:** Truy vấn hiện trả về toàn bộ danh sách, còn một số index tăng tốc đã được hoãn ở V16; nên phân tích bằng `EXPLAIN ANALYZE` trên dữ liệu đại diện để chọn index phù hợp và bổ sung phân trang.
-- **Booking đồng thời:** Pha 1 đã có transaction, khóa bi quan và cập nhật ghế có điều kiện; khi tải lớn, cần đo thời gian chờ khóa để tối ưu thời gian giữ khóa, timeout và connection pool. Cân nhắc cơ chế idempotency để tránh tạo booking lặp khi client gửi lại yêu cầu.
-- **Redis Cache cho API đọc:** Danh sách địa điểm dùng TTL 24 giờ và được làm mới sau thay đổi của quản trị viên. Kết quả tìm chuyến dùng TTL 45 giây theo bộ lọc và trang. Số ghế khi đặt vé vẫn được kiểm tra và cập nhật tại database trong transaction.
-- **Monitoring và logging:** Bổ sung metric độ trễ API, lỗi, connection pool và thời gian chờ khóa để hỗ trợ phát hiện điểm nghẽn. Chuẩn hóa log có mã liên kết request và cảnh báo, đồng thời che thông tin nhạy cảm.
-- **Mở rộng, Docker và CI/CD:** Trên nền Dockerfile/Compose hiện có, chuẩn hóa cấu hình triển khai, bổ sung health check cho backend và pipeline kiểm thử, build image, triển khai. Trước khi chạy nhiều backend instance, cần đưa bộ đếm rate limit đang lưu trong bộ nhớ sang cơ chế dùng chung.
-- **Kiểm thử tải và bảo mật:** Mở rộng baseline Locust bằng dữ liệu lớn hơn, nhiều tài khoản, tải hỗn hợp đọc/ghi và tranh chấp trên cùng chuyến, kết hợp kiểm tra tính nhất quán ghế. Bổ sung kiểm thử bảo mật tự động và quét dependency để mở rộng độ bao phủ cho JWT, OTP, phân quyền và rate limit đã có.
+Hai pha dùng dữ liệu và kịch bản tải khác nhau. Để đánh giá lần refactor này, dùng hai bản JAR được đo trong cùng môi trường ở báo cáo so sánh.

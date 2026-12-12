@@ -8,18 +8,16 @@ import com.example.busbooking.security.AuthenticatedPrincipal;
 import com.example.busbooking.service.RoleManagementService;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.*;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @SecurityRequirement(name = "bearerAuth")
+@RequiredArgsConstructor
 public class RoleManagementController implements RoleManagementApi {
     private final RoleManagementService roles;
-
-    public RoleManagementController(RoleManagementService roles) {
-        this.roles = roles;
-    }
 
     @Override
     @PutMapping("/api/admin/users/{userId}/role")

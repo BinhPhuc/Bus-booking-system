@@ -2,6 +2,7 @@ package com.example.busbooking.entity;
 
 import com.example.busbooking.enums.TripStatus;
 import jakarta.persistence.*;
+import lombok.Getter;
 import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.OptimisticLockType;
 import org.hibernate.annotations.OptimisticLocking;
@@ -13,6 +14,7 @@ import java.time.LocalDateTime;
 @DynamicUpdate
 // Include the previous seat count in the UPDATE if this trip was read before taking the lock.
 @OptimisticLocking(type = OptimisticLockType.DIRTY)
+@Getter
 public class TripEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -59,14 +61,4 @@ public class TripEntity {
     public void reserveSeats(int quantity) { availableSeats -= quantity; }
     public void restoreSeats(int quantity) { availableSeats += quantity; }
     public void cancel() { status = TripStatus.CANCELLED; }
-
-    public Long getId() { return id; }
-    public LocalDateTime getDepartureTime() { return departureTime; }
-    public LocalDateTime getArrivalTime() { return arrivalTime; }
-    public BigDecimal getPrice() { return price; }
-    public int getAvailableSeats() { return availableSeats; }
-    public TripStatus getStatus() { return status; }
-    public RouteEntity getRoute() { return route; }
-    public VehicleEntity getVehicle() { return vehicle; }
-    public LocalDateTime getCreatedAt() { return createdAt; }
 }

@@ -9,6 +9,7 @@ import com.example.busbooking.service.RouteService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import java.net.URI;
@@ -16,12 +17,9 @@ import java.net.URI;
 @RestController
 @RequestMapping("/api/admin/routes")
 @SecurityRequirement(name = "bearerAuth")
+@RequiredArgsConstructor
 public class AdminRouteController {
     private final RouteService service;
-
-    public AdminRouteController(RouteService service) {
-        this.service = service;
-    }
 
     @GetMapping
     @Operation(summary = "List routes with optional endpoint and status filters")

@@ -2,11 +2,16 @@ package com.example.busbooking.entity;
 
 import com.example.busbooking.enums.VehicleStatus;
 import jakarta.persistence.*;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "vehicles")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class VehicleEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -21,6 +26,7 @@ public class VehicleEntity {
 
     @Column(name = "vehicle_type", nullable = false, length = 50)
     private String vehicleType;
+
     @Column(name = "seat_capacity", nullable = false)
     private int seatCapacity;
 
@@ -32,20 +38,10 @@ public class VehicleEntity {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    protected VehicleEntity() {}
-
     public VehicleEntity(OperatorEntity operator, String licensePlate, String vehicleType,
                          int seatCapacity, VehicleStatus status) {
         updateDetails(operator, licensePlate, vehicleType, seatCapacity, status);
     }
-
-    public Long getId() { return id; }
-    public String getLicensePlate() { return licensePlate; }
-    public VehicleStatus getStatus() { return status; }
-    public String getVehicleType() { return vehicleType; }
-    public int getSeatCapacity() { return seatCapacity; }
-    public OperatorEntity getOperator() { return operator; }
-    public LocalDateTime getCreatedAt() { return createdAt; }
 
     public void updateDetails(OperatorEntity operator, String licensePlate, String vehicleType,
                               int seatCapacity, VehicleStatus status) {

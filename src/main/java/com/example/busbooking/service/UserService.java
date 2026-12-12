@@ -6,14 +6,14 @@ import com.example.busbooking.enums.UserStatus;
 import com.example.busbooking.exception.InvalidAuthInputException;
 import com.example.busbooking.exception.InvalidCredentialsException;
 import com.example.busbooking.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class UserService {
     private final UserRepository users;
-
-    public UserService(UserRepository users) { this.users = users; }
 
     public UserResponse getProfile(Long userId) {
         if (userId == null || userId <= 0) { throw new InvalidCredentialsException(); }

@@ -2,13 +2,14 @@ package com.example.busbooking.security;
 
 import com.example.busbooking.exception.handler.ApiErrorWriter;
 import jakarta.servlet.http.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.server.ServerHttpResponse;
 import org.springframework.web.cors.*;
 import java.io.IOException;
 
+@RequiredArgsConstructor
 public final class JsonCorsProcessor implements CorsProcessor {
     private final ApiErrorWriter errors;
-    public JsonCorsProcessor(ApiErrorWriter errors) { this.errors = errors; }
 
     @Override
     public boolean processRequest(CorsConfiguration config, HttpServletRequest request, HttpServletResponse response)

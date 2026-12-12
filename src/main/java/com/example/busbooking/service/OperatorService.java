@@ -9,6 +9,7 @@ import com.example.busbooking.exception.InvalidOperatorInputException;
 import com.example.busbooking.exception.OperatorInUseException;
 import com.example.busbooking.exception.ResourceNotFoundException;
 import com.example.busbooking.repository.OperatorRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -16,12 +17,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class OperatorService {
     private final OperatorRepository operators;
-
-    public OperatorService(OperatorRepository operators) {
-        this.operators = operators;
-    }
 
     @Transactional(readOnly = true)
     public Page<OperatorResponse> search(String query, OperatorStatus status, Pageable pageable) {

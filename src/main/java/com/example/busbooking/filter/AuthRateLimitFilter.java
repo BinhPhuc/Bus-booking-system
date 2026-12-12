@@ -4,6 +4,7 @@ import com.example.busbooking.exception.handler.ApiErrorWriter;
 import com.example.busbooking.security.ratelimit.AuthRequestRateLimiter;
 import jakarta.servlet.*;
 import jakarta.servlet.http.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
@@ -12,6 +13,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.List;
 
+@RequiredArgsConstructor
 public final class AuthRateLimitFilter extends OncePerRequestFilter {
     private static final List<Endpoint> ENDPOINTS = List.of("register", "login", "verify-email", "resend-verification")
             .stream().map(name -> {
@@ -20,11 +22,6 @@ public final class AuthRateLimitFilter extends OncePerRequestFilter {
             }).toList();
     private final AuthRequestRateLimiter limiter;
     private final ApiErrorWriter errors;
-
-    public AuthRateLimitFilter(AuthRequestRateLimiter limiter, ApiErrorWriter errors) {
-        this.limiter = limiter;
-        this.errors = errors;
-    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)

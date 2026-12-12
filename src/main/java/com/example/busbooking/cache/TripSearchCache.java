@@ -2,6 +2,7 @@ package com.example.busbooking.cache;
 
 import com.example.busbooking.dto.common.PageResponse;
 import com.example.busbooking.dto.trip.response.TripResponse;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
@@ -19,6 +20,7 @@ import java.time.ZoneId;
 import java.util.function.Supplier;
 
 @Component
+@RequiredArgsConstructor
 public class TripSearchCache {
     private static final Logger LOGGER = LoggerFactory.getLogger(TripSearchCache.class);
     private static final String KEY_PREFIX = "busbooking:trips:search:v1:";
@@ -29,12 +31,6 @@ public class TripSearchCache {
     private final StringRedisTemplate redis;
     private final ObjectMapper json;
     private final Clock clock;
-
-    public TripSearchCache(StringRedisTemplate redis, ObjectMapper json, Clock clock) {
-        this.redis = redis;
-        this.json = json;
-        this.clock = clock;
-    }
 
     public PageResponse<TripResponse> get(Long originId, Long destinationId, LocalDate departureDate,
                                           PageRequest page, Supplier<PageResponse<TripResponse>> load) {

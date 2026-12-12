@@ -1,5 +1,8 @@
 package com.example.busbooking.exception;
 
+import lombok.Getter;
+
+@Getter
 public class InvalidOperatorInputException extends BusinessException {
     private final String field;
 
@@ -7,6 +10,4 @@ public class InvalidOperatorInputException extends BusinessException {
         super(message);
         this.field = field;
     }
-
-    public String getField() { return field; }
 }

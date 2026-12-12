@@ -6,17 +6,15 @@ import com.example.busbooking.enums.BookingStatus;
 import com.example.busbooking.service.BookingService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/admin/bookings")
 @SecurityRequirement(name = "bearerAuth")
+@RequiredArgsConstructor
 public class AdminBookingController {
     private final BookingService service;
-
-    public AdminBookingController(BookingService service) {
-        this.service = service;
-    }
 
     @GetMapping
     @Operation(summary = "List bookings across all users with optional filters")

@@ -474,6 +474,34 @@
                         "bearerAuth": []
                     }
                 ]
+            },
+            "delete": {
+                "tags": [
+                    "admin-location-controller"
+                ],
+                "summary": "Delete a location that is not referenced by any route",
+                "operationId": "delete",
+                "parameters": [
+                    {
+                        "name": "locationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
             }
         },
         "/api/bookings": {
@@ -827,25 +855,36 @@
                         }
                     },
                     {
-                        "$ref": "#/components/parameters/PageNumber"
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 0
+                        }
                     },
                     {
-                        "$ref": "#/components/parameters/PageLimit"
+                        "name": "limit",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 20
+                        }
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "A page of results",
+                        "description": "OK",
                         "content": {
-                            "application/json": {
+                            "*/*": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/PageVehicleResponse"
+                                    "$ref": "#/components/schemas/PageResponseVehicleResponse"
                                 }
                             }
                         }
-                    },
-                    "400": {
-                        "$ref": "#/components/responses/InvalidListQuery"
                     }
                 },
                 "security": [
@@ -930,25 +969,36 @@
                         }
                     },
                     {
-                        "$ref": "#/components/parameters/PageNumber"
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 0
+                        }
                     },
                     {
-                        "$ref": "#/components/parameters/PageLimit"
+                        "name": "limit",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 20
+                        }
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "A page of results",
+                        "description": "OK",
                         "content": {
-                            "application/json": {
+                            "*/*": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/PageTripResponse"
+                                    "$ref": "#/components/schemas/PageResponseTripResponse"
                                 }
                             }
                         }
-                    },
-                    "400": {
-                        "$ref": "#/components/responses/InvalidListQuery"
                     }
                 },
                 "security": [
@@ -1031,25 +1081,36 @@
                         }
                     },
                     {
-                        "$ref": "#/components/parameters/PageNumber"
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 0
+                        }
                     },
                     {
-                        "$ref": "#/components/parameters/PageLimit"
+                        "name": "limit",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 20
+                        }
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "A page of results",
+                        "description": "OK",
                         "content": {
-                            "application/json": {
+                            "*/*": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/PageRouteResponse"
+                                    "$ref": "#/components/schemas/PageResponseRouteResponse"
                                 }
                             }
                         }
-                    },
-                    "400": {
-                        "$ref": "#/components/responses/InvalidListQuery"
                     }
                 },
                 "security": [
@@ -1122,25 +1183,36 @@
                         }
                     },
                     {
-                        "$ref": "#/components/parameters/PageNumber"
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 0
+                        }
                     },
                     {
-                        "$ref": "#/components/parameters/PageLimit"
+                        "name": "limit",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 20
+                        }
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "A page of results",
+                        "description": "OK",
                         "content": {
-                            "application/json": {
+                            "*/*": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/PageOperatorResponse"
+                                    "$ref": "#/components/schemas/PageResponseOperatorResponse"
                                 }
                             }
                         }
-                    },
-                    "400": {
-                        "$ref": "#/components/responses/InvalidListQuery"
                     }
                 },
                 "security": [
@@ -1201,25 +1273,36 @@
                         }
                     },
                     {
-                        "$ref": "#/components/parameters/PageNumber"
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 0
+                        }
                     },
                     {
-                        "$ref": "#/components/parameters/PageLimit"
+                        "name": "limit",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 20
+                        }
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "A page of results",
+                        "description": "OK",
                         "content": {
-                            "application/json": {
+                            "*/*": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/PageLocationResponse"
+                                    "$ref": "#/components/schemas/PageResponseLocationResponse"
                                 }
                             }
                         }
-                    },
-                    "400": {
-                        "$ref": "#/components/responses/InvalidListQuery"
                     }
                 },
                 "security": [
@@ -1323,33 +1406,41 @@
                         "schema": {
                             "type": "string",
                             "format": "date"
-                        },
-                        "description": "Departure date in Vietnam local time (YYYY-MM-DD)."
+                        }
                     },
                     {
-                        "$ref": "#/components/parameters/PageNumber"
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 0
+                        }
                     },
                     {
-                        "$ref": "#/components/parameters/PageLimit"
+                        "name": "limit",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 20
+                        }
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "A page of results",
+                        "description": "OK",
                         "content": {
-                            "application/json": {
+                            "*/*": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/PageTripResponse"
+                                    "$ref": "#/components/schemas/PageResponseTripResponse"
                                 }
                             }
                         }
-                    },
-                    "400": {
-                        "$ref": "#/components/responses/InvalidListQuery"
                     }
-                },
-                "summary": "Find upcoming scheduled trips",
-                "description": "Returns SCHEDULED trips with a departure time strictly after the current time in Vietnam (Asia/Ho_Chi_Minh). Optional filters further restrict those trips. Results are sorted by departure time and then trip ID, both ascending."
+                }
             }
         },
         "/api/trips/{tripId}": {
@@ -1582,25 +1673,36 @@
                         }
                     },
                     {
-                        "$ref": "#/components/parameters/PageNumber"
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 0
+                        }
                     },
                     {
-                        "$ref": "#/components/parameters/PageLimit"
+                        "name": "limit",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 20
+                        }
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "A page of results",
+                        "description": "OK",
                         "content": {
-                            "application/json": {
+                            "*/*": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/PageBookingResponse"
+                                    "$ref": "#/components/schemas/PageResponseBookingResponse"
                                 }
                             }
                         }
-                    },
-                    "400": {
-                        "$ref": "#/components/responses/InvalidListQuery"
                     }
                 },
                 "security": [
@@ -2453,255 +2555,165 @@
                     }
                 }
             },
-            "PageTripResponse": {
+            "PageResponseTripResponse": {
                 "type": "object",
-                "required": [
-                    "content",
-                    "page",
-                    "limit",
-                    "totalElements",
-                    "totalPages"
-                ],
                 "properties": {
                     "content": {
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/TripResponse"
-                        },
-                        "maxItems": 100,
-                        "description": "Items on this page. Empty when the requested page is beyond the available results."
+                        }
                     },
                     "page": {
                         "type": "integer",
-                        "format": "int32",
-                        "minimum": 0
+                        "format": "int32"
                     },
                     "limit": {
                         "type": "integer",
-                        "format": "int32",
-                        "minimum": 1,
-                        "maximum": 100
+                        "format": "int32"
                     },
                     "totalElements": {
                         "type": "integer",
-                        "format": "int64",
-                        "minimum": 0,
-                        "description": "Number of items matching the filters across all pages."
+                        "format": "int64"
                     },
                     "totalPages": {
                         "type": "integer",
-                        "format": "int32",
-                        "minimum": 0
+                        "format": "int32"
                     }
                 }
             },
-            "PageBookingResponse": {
+            "PageResponseVehicleResponse": {
                 "type": "object",
-                "required": [
-                    "content",
-                    "page",
-                    "limit",
-                    "totalElements",
-                    "totalPages"
-                ],
-                "properties": {
-                    "content": {
-                        "type": "array",
-                        "items": {
-                            "$ref": "#/components/schemas/BookingResponse"
-                        },
-                        "maxItems": 100,
-                        "description": "Items on this page. Empty when the requested page is beyond the available results."
-                    },
-                    "page": {
-                        "type": "integer",
-                        "format": "int32",
-                        "minimum": 0
-                    },
-                    "limit": {
-                        "type": "integer",
-                        "format": "int32",
-                        "minimum": 1,
-                        "maximum": 100
-                    },
-                    "totalElements": {
-                        "type": "integer",
-                        "format": "int64",
-                        "minimum": 0,
-                        "description": "Number of items matching the filters across all pages."
-                    },
-                    "totalPages": {
-                        "type": "integer",
-                        "format": "int32",
-                        "minimum": 0
-                    }
-                }
-            },
-            "PageLocationResponse": {
-                "type": "object",
-                "required": [
-                    "content",
-                    "page",
-                    "limit",
-                    "totalElements",
-                    "totalPages"
-                ],
-                "properties": {
-                    "content": {
-                        "type": "array",
-                        "items": {
-                            "$ref": "#/components/schemas/LocationResponse"
-                        },
-                        "maxItems": 100,
-                        "description": "Items on this page. Empty when the requested page is beyond the available results."
-                    },
-                    "page": {
-                        "type": "integer",
-                        "format": "int32",
-                        "minimum": 0
-                    },
-                    "limit": {
-                        "type": "integer",
-                        "format": "int32",
-                        "minimum": 1,
-                        "maximum": 100
-                    },
-                    "totalElements": {
-                        "type": "integer",
-                        "format": "int64",
-                        "minimum": 0,
-                        "description": "Number of items matching the filters across all pages."
-                    },
-                    "totalPages": {
-                        "type": "integer",
-                        "format": "int32",
-                        "minimum": 0
-                    }
-                }
-            },
-            "PageOperatorResponse": {
-                "type": "object",
-                "required": [
-                    "content",
-                    "page",
-                    "limit",
-                    "totalElements",
-                    "totalPages"
-                ],
-                "properties": {
-                    "content": {
-                        "type": "array",
-                        "items": {
-                            "$ref": "#/components/schemas/OperatorResponse"
-                        },
-                        "maxItems": 100,
-                        "description": "Items on this page. Empty when the requested page is beyond the available results."
-                    },
-                    "page": {
-                        "type": "integer",
-                        "format": "int32",
-                        "minimum": 0
-                    },
-                    "limit": {
-                        "type": "integer",
-                        "format": "int32",
-                        "minimum": 1,
-                        "maximum": 100
-                    },
-                    "totalElements": {
-                        "type": "integer",
-                        "format": "int64",
-                        "minimum": 0,
-                        "description": "Number of items matching the filters across all pages."
-                    },
-                    "totalPages": {
-                        "type": "integer",
-                        "format": "int32",
-                        "minimum": 0
-                    }
-                }
-            },
-            "PageRouteResponse": {
-                "type": "object",
-                "required": [
-                    "content",
-                    "page",
-                    "limit",
-                    "totalElements",
-                    "totalPages"
-                ],
-                "properties": {
-                    "content": {
-                        "type": "array",
-                        "items": {
-                            "$ref": "#/components/schemas/RouteResponse"
-                        },
-                        "maxItems": 100,
-                        "description": "Items on this page. Empty when the requested page is beyond the available results."
-                    },
-                    "page": {
-                        "type": "integer",
-                        "format": "int32",
-                        "minimum": 0
-                    },
-                    "limit": {
-                        "type": "integer",
-                        "format": "int32",
-                        "minimum": 1,
-                        "maximum": 100
-                    },
-                    "totalElements": {
-                        "type": "integer",
-                        "format": "int64",
-                        "minimum": 0,
-                        "description": "Number of items matching the filters across all pages."
-                    },
-                    "totalPages": {
-                        "type": "integer",
-                        "format": "int32",
-                        "minimum": 0
-                    }
-                }
-            },
-            "PageVehicleResponse": {
-                "type": "object",
-                "required": [
-                    "content",
-                    "page",
-                    "limit",
-                    "totalElements",
-                    "totalPages"
-                ],
                 "properties": {
                     "content": {
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/VehicleResponse"
-                        },
-                        "maxItems": 100,
-                        "description": "Items on this page. Empty when the requested page is beyond the available results."
+                        }
                     },
                     "page": {
                         "type": "integer",
-                        "format": "int32",
-                        "minimum": 0
+                        "format": "int32"
                     },
                     "limit": {
                         "type": "integer",
-                        "format": "int32",
-                        "minimum": 1,
-                        "maximum": 100
+                        "format": "int32"
                     },
                     "totalElements": {
                         "type": "integer",
-                        "format": "int64",
-                        "minimum": 0,
-                        "description": "Number of items matching the filters across all pages."
+                        "format": "int64"
                     },
                     "totalPages": {
                         "type": "integer",
-                        "format": "int32",
-                        "minimum": 0
+                        "format": "int32"
+                    }
+                }
+            },
+            "PageResponseRouteResponse": {
+                "type": "object",
+                "properties": {
+                    "content": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RouteResponse"
+                        }
+                    },
+                    "page": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "totalElements": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "totalPages": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                }
+            },
+            "PageResponseOperatorResponse": {
+                "type": "object",
+                "properties": {
+                    "content": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OperatorResponse"
+                        }
+                    },
+                    "page": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "totalElements": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "totalPages": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                }
+            },
+            "PageResponseLocationResponse": {
+                "type": "object",
+                "properties": {
+                    "content": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LocationResponse"
+                        }
+                    },
+                    "page": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "totalElements": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "totalPages": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                }
+            },
+            "PageResponseBookingResponse": {
+                "type": "object",
+                "properties": {
+                    "content": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/BookingResponse"
+                        }
+                    },
+                    "page": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "totalElements": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "totalPages": {
+                        "type": "integer",
+                        "format": "int32"
                     }
                 }
             }
@@ -2711,45 +2723,6 @@
                 "type": "http",
                 "scheme": "bearer",
                 "bearerFormat": "JWT"
-            }
-        },
-        "parameters": {
-            "PageNumber": {
-                "name": "page",
-                "in": "query",
-                "description": "Zero-based page number. The product of page and limit must not exceed 2147483647.",
-                "required": false,
-                "schema": {
-                    "type": "integer",
-                    "format": "int32",
-                    "minimum": 0,
-                    "default": 0
-                }
-            },
-            "PageLimit": {
-                "name": "limit",
-                "in": "query",
-                "description": "Maximum number of items per page.",
-                "required": false,
-                "schema": {
-                    "type": "integer",
-                    "format": "int32",
-                    "minimum": 1,
-                    "maximum": 100,
-                    "default": 20
-                }
-            }
-        },
-        "responses": {
-            "InvalidListQuery": {
-                "description": "Invalid pagination parameters or query filters.",
-                "content": {
-                    "application/json": {
-                        "schema": {
-                            "$ref": "#/components/schemas/ErrorResponse"
-                        }
-                    }
-                }
             }
         }
     }

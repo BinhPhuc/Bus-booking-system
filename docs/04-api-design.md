@@ -170,7 +170,7 @@ Authorization: Bearer <token>
 
 Tạo thành công: `201 Created`, response chứa thông tin Booking (mã Booking, chuyến xe, số lượng, giá, trạng thái, thời điểm đặt). Booking đã hủy có trạng thái `CANCELLED`; các Booking hợp lệ mới được tạo có trạng thái `CONFIRMED` theo hợp đồng hiện tại.
 
-**Tính nhất quán:** `BookingService` dùng `@Transactional`; tạo Booking khóa Trip bằng `PESSIMISTIC_WRITE`, giảm ghế bằng update có điều kiện không âm rồi lưu Booking. Hủy khóa Booking rồi Trip, kiểm tra capacity, hoàn ghế rồi đổi trạng thái. Hết ghế trả `409 INSUFFICIENT_SEATS`; Trip không `SCHEDULED`, hủy lặp hoặc không thể hoàn ghế trả `400 BUSINESS_ERROR`. Không coi mọi `409` là sự cố hạ tầng.
+[BookingService](../src/main/java/com/example/busbooking/service/BookingService.java) tạo vé trong một giao dịch. Service khóa chuyến bằng `PESSIMISTIC_WRITE`, kiểm tra số ghế, trừ ghế trên entity rồi gọi `flush()` trước khi lưu vé. Lỗi ghi vé sẽ hoàn tác cả thay đổi số ghế. Khi hủy, service khóa vé rồi khóa chuyến, kiểm tra sức chứa, hoàn ghế và đổi trạng thái. Hết ghế trả `409 INSUFFICIENT_SEATS`. Chuyến không ở trạng thái `SCHEDULED` khi đặt, hủy vé lặp hoặc không thể hoàn ghế trả `400 BUSINESS_ERROR`.
 
 ### 4.3.5. Role Management
 
@@ -297,7 +297,13 @@ Kết quả lỗi phải được chuẩn hóa bởi exception/security boundary
 
 ## 4.5. OpenAPI, Swagger
 
-Swagger UI và JSON OpenAPI phụ thuộc profile/cấu hình đang bật. Bản JSON hiện tại thiếu response `200` cho login, auth/me, profile GET/PUT và đổi role, thiếu schema `LoginResponse`/`CurrentUserResponse`; các request auth/profile chưa thể hiện đầy đủ `required` và validation `@AuthField`. Có 32 operation nghiệp vụ khớp controller; 7 operation `/error` ghi `200` là đặc tả sai của error controller nội bộ, thực tế trả status lỗi từ error dispatch (mặc định 500), không tính là API nghiệp vụ. Các hạn chế này chưa được sửa trong JSON. Với backend local chạy trên cổng `8085`, địa chỉ thường dùng:
+[Bản OpenAPI](openapi.json) phản ánh nội dung do Springdoc sinh tại `/v3/api-docs`. Có 33 thao tác nghiệp vụ dưới `/api`, bao gồm xóa địa điểm và các API phân trang. Bảy thao tác của `/error` phục vụ xử lý lỗi nội bộ. Khi kiểm tra phản hồi, cần lưu ý các giới hạn của đặc tả.
+
+- Springdoc ghi `200` cho `/error`. Trên thực tế, controller dùng mã lỗi của yêu cầu, mặc định là `500`.
+- Một số thao tác tạo mới trả `201` dù đặc tả ghi `200`, như đã nêu ở mục 4.1.
+- Đặc tả còn thiếu phản hồi `200` cho đăng nhập, `auth/me`, xem hoặc cập nhật hồ sơ và đổi vai trò. Hai schema `LoginResponse`, `CurrentUserResponse` cùng một số ràng buộc `@AuthField` cũng chưa được thể hiện đầy đủ.
+
+Khi chạy backend trực tiếp và bật tài liệu, có thể truy cập hai địa chỉ sau.
 
 - Swagger UI: `http://localhost:8085/swagger-ui/index.html`
 - OpenAPI JSON: `http://localhost:8085/v3/api-docs`

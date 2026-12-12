@@ -1,9 +1,13 @@
 package com.example.busbooking.config;
 
+import lombok.Getter;
+import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import java.util.Set;
 
 @ConfigurationProperties(prefix = "auth.rate-limit")
+@Getter
+@Setter
 public class AuthRateLimitProperties {
     private long windowSeconds = 60;
     private int maxKeys = 10_000;
@@ -11,19 +15,6 @@ public class AuthRateLimitProperties {
     private int loginLimit = 10;
     private int verifyLimit = 20;
     private int resendLimit = 5;
-
-    public long getWindowSeconds() { return windowSeconds; }
-    public void setWindowSeconds(long value) { windowSeconds = value; }
-    public int getMaxKeys() { return maxKeys; }
-    public void setMaxKeys(int value) { maxKeys = value; }
-    public int getRegisterLimit() { return registerLimit; }
-    public void setRegisterLimit(int value) { registerLimit = value; }
-    public int getLoginLimit() { return loginLimit; }
-    public void setLoginLimit(int value) { loginLimit = value; }
-    public int getVerifyLimit() { return verifyLimit; }
-    public void setVerifyLimit(int value) { verifyLimit = value; }
-    public int getResendLimit() { return resendLimit; }
-    public void setResendLimit(int value) { resendLimit = value; }
 
     public int quota(String path) {
         return switch (path) {

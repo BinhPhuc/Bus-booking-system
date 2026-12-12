@@ -16,6 +16,7 @@ import com.example.busbooking.repository.BookingRepository;
 import com.example.busbooking.repository.RouteRepository;
 import com.example.busbooking.repository.TripRepository;
 import com.example.busbooking.repository.VehicleRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -27,6 +28,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 
 @Service
+@RequiredArgsConstructor
 public class TripService {
     private static final ZoneId TRIP_TIME_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
@@ -36,16 +38,6 @@ public class TripService {
     private final BookingRepository bookings;
     private final TripSearchCache searchCache;
     private final Clock clock;
-
-    public TripService(TripRepository trips, RouteRepository routes, VehicleRepository vehicles,
-                       BookingRepository bookings, TripSearchCache searchCache, Clock clock) {
-        this.trips = trips;
-        this.routes = routes;
-        this.vehicles = vehicles;
-        this.bookings = bookings;
-        this.searchCache = searchCache;
-        this.clock = clock;
-    }
 
     public PageResponse<TripResponse> searchTrips(Long originId, Long destinationId,
                                                   LocalDate departureDate, PageRequest page) {

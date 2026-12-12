@@ -7,6 +7,7 @@ import com.example.busbooking.security.AuthenticatedPrincipal;
 import com.example.busbooking.service.UserService;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.*;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -14,12 +15,9 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/users/me")
 @SecurityRequirement(name = "bearerAuth")
+@RequiredArgsConstructor
 public class UserController implements UserApi {
     private final UserService users;
-
-    public UserController(UserService users) {
-        this.users = users;
-    }
 
     @Override
     @GetMapping

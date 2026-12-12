@@ -1,16 +1,17 @@
 package com.example.busbooking.service;
 
 import com.example.busbooking.exception.InvalidAuthInputException;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class AuthInputPolicy {
     // Deliberately a bounded ASCII email format for this application, not full RFC parsing.
     private static final Pattern EMAIL = Pattern.compile("[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+");
     private static final Pattern PHONE = Pattern.compile("0(?:[35789][0-9]{8}|2[0-9]{9})");
-
-    private AuthInputPolicy() { }
 
     public static String email(String raw) {
         String email = raw == null ? "" : raw.strip().toLowerCase(Locale.ROOT);

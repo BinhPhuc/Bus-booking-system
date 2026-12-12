@@ -2,6 +2,9 @@ package com.example.busbooking.entity;
 
 import com.example.busbooking.enums.UserStatus;
 import jakarta.persistence.*;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 import org.hibernate.annotations.Generated;
 import org.hibernate.generator.EventType;
 import java.time.Instant;
@@ -9,6 +12,8 @@ import java.util.Locale;
 
 @Entity
 @Table(name = "users")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class UserEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -46,8 +51,6 @@ public class UserEntity {
     @Column(name = "updated_at", nullable = false, insertable = false, updatable = false)
     private Instant updatedAt;
 
-    protected UserEntity() { }
-
     public UserEntity(Long id, String fullName, String email, String passwordHash, String phone,
                       RoleEntity role, UserStatus status, boolean emailVerified) {
         this.id = id;
@@ -59,15 +62,4 @@ public class UserEntity {
         this.status = status;
         this.emailVerified = emailVerified;
     }
-
-    public Long getId() { return id; }
-    public String getFullName() { return fullName; }
-    public String getEmail() { return email; }
-    public String getPasswordHash() { return passwordHash; }
-    public String getPhone() { return phone; }
-    public RoleEntity getRole() { return role; }
-    public UserStatus getStatus() { return status; }
-    public boolean isEmailVerified() { return emailVerified; }
-    public Instant getCreatedAt() { return createdAt; }
-    public Instant getUpdatedAt() { return updatedAt; }
 }

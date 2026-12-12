@@ -4,16 +4,16 @@ import com.example.busbooking.dto.common.ErrorResponse;
 import com.example.busbooking.exception.handler.ApiErrorWriter;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.webmvc.error.ErrorController;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import java.util.Map;
 
 @RestController
+@RequiredArgsConstructor
 public class ApiErrorController implements ErrorController {
     private final ApiErrorWriter errors;
-
-    public ApiErrorController(ApiErrorWriter errors) { this.errors = errors; }
 
     @RequestMapping("${server.error.path:/error}")
     public ResponseEntity<ErrorResponse> error(HttpServletRequest request) {

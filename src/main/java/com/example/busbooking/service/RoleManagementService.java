@@ -9,18 +9,15 @@ import com.example.busbooking.exception.InvalidCredentialsException;
 import com.example.busbooking.exception.ResourceNotFoundException;
 import com.example.busbooking.repository.RoleManagementRepository;
 import com.example.busbooking.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class RoleManagementService {
     private final UserRepository users;
     private final RoleManagementRepository roles;
-
-    public RoleManagementService(UserRepository users, RoleManagementRepository roles) {
-        this.users = users;
-        this.roles = roles;
-    }
 
     @Transactional
     public UserResponse changeRole(Long actorId, Long targetId, RoleName role) {

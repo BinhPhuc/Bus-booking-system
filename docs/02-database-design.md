@@ -4,13 +4,14 @@
 
 BusBooking sử dụng **PostgreSQL** để quản lý tài khoản, phân quyền, xác thực email, nhà xe, địa điểm, phương tiện, tuyến đường, chuyến xe và đặt vé. **Flyway** quản lý thay đổi schema thông qua các migration SQL trong source code.
 
-Thiết kế tách các thực thể theo trách nhiệm để hạn chế trùng lặp dữ liệu; sử dụng khóa chính (PK), khóa ngoại (FK), ràng buộc duy nhất (UNIQUE) và các điều kiện kiểm tra (CHECK). Cấu trúc chính có **9 bảng**:
+Schema có 10 bảng nghiệp vụ, với khóa chính, khóa ngoại, ràng buộc duy nhất và các điều kiện kiểm tra dữ liệu.
 
 | Bảng | Vai trò |
 |---|---|
 | `roles` | Các vai trò hệ thống: `USER`, `ADMIN`, `SUPER_ADMIN` |
 | `users` | Tài khoản, quyền và trạng thái xác minh email |
-| `email_verifications` | Challenge OTP đang có hiệu lực; chỉ lưu mã băm/HMAC, không lưu OTP gốc |
+| `email_verifications` | Yêu cầu xác minh email và HMAC của OTP đã phát |
+| `email_outbox` | Hàng đợi gửi OTP, tối đa một yêu cầu đang chờ cho mỗi tài khoản |
 | `bus_operators` | Thông tin nhà xe |
 | `locations` | Địa điểm đi/đến |
 | `vehicles` | Phương tiện thuộc nhà xe |
@@ -18,7 +19,7 @@ Thiết kế tách các thực thể theo trách nhiệm để hạn chế trùn
 | `trips` | Lịch khởi hành cụ thể của một tuyến |
 | `bookings` | Đơn đặt vé của người dùng |
 
-> **Nguồn chính xác của schema:** Các file Flyway migration trong `src/main/resources/db/migration/`, được cấu hình bằng `spring.flyway.locations`. Source hiện có 16 migration liên tục V1–V16; V16 bỏ bốn index tăng tốc của V14/V15 và giữ các ràng buộc toàn vẹn. Trạng thái database đang chạy chưa được truy vấn để xác minh.
+> [Các migration Flyway](../src/main/resources/db/migration/) xác định schema. Hiện có 18 file, gồm V1–V17 và V19.
 
 ## 2.2. Sơ đồ quan hệ (ERD)
 
@@ -26,6 +27,7 @@ Thiết kế tách các thực thể theo trách nhiệm để hạn chế trùn
 erDiagram
     ROLES ||--o{ USERS : grants
     USERS ||--o| EMAIL_VERIFICATIONS : verifies
+    USERS ||--o| EMAIL_OUTBOX : queues
     BUS_OPERATORS ||--o{ VEHICLES : owns
     LOCATIONS ||--o{ ROUTES : origin
     LOCATIONS ||--o{ ROUTES : destination
@@ -56,6 +58,12 @@ erDiagram
         timestamptz expires_at
         timestamptz sent_at
         int failed_attempts
+    }
+    EMAIL_OUTBOX {
+        bigint user_id PK,FK
+        int attempts
+        timestamptz next_attempt_at
+        timestamptz created_at
     }
     BUS_OPERATORS {
         bigint id PK
@@ -114,7 +122,7 @@ erDiagram
     }
 ```
 
-Quan hệ `USERS` – `EMAIL_VERIFICATIONS` là **1 – 0..1**: mỗi người dùng có nhiều nhất một challenge OTP đang được lưu. Các quan hệ một–nhiều khác được thể hiện bằng khóa ngoại ở bảng phía nhiều.
+Mỗi tài khoản có tối đa một dòng trong `email_verifications` và một dòng trong `email_outbox`. Ở cả hai bảng, `user_id` đồng thời là khóa chính và khóa ngoại đến `users.id`.
 
 ## 2.3. Các bảng và trường chính
 
@@ -146,12 +154,23 @@ Quan hệ `USERS` – `EMAIL_VERIFICATIONS` là **1 – 0..1**: mỗi người d
 | Trường | Kiểu | Ý nghĩa |
 |---|---|---|
 | `user_id` | BIGINT | PK, FK → `users.id`, `ON DELETE CASCADE` |
-| `code_hash` | VARCHAR(64) | HMAC-SHA256 digest, không lưu OTP thô |
+| `code_hash` | VARCHAR(64) | HMAC-SHA256 của OTP, có thể là `NULL` khi worker chưa phát mã |
 | `expires_at` | TIMESTAMPTZ | Hạn OTP |
-| `sent_at` | TIMESTAMPTZ | Thời gian gửi |
+| `sent_at` | TIMESTAMPTZ | Mốc yêu cầu gửi mã, dùng để kiểm tra thời gian chờ gửi lại |
 | `failed_attempts` | INT | Số lần xác thực sai |
 
 Khi xác minh thành công, challenge được xóa và `users.email_verified` được chuyển thành `TRUE` trong cùng giao dịch. Khi gửi lại OTP, challenge được thay mới.
+
+**`email_outbox`**
+
+| Trường | Kiểu | Ý nghĩa |
+|---|---|---|
+| `user_id` | BIGINT | PK, FK → `users.id`, `ON DELETE CASCADE` |
+| `attempts` | INT | Số lần đã nhận việc gửi mã, bắt đầu từ 0 |
+| `next_attempt_at` | TIMESTAMPTZ | Thời điểm có thể nhận việc tiếp theo |
+| `created_at` | TIMESTAMPTZ | Thời điểm thêm dòng vào hàng đợi |
+
+Khi yêu cầu gửi lại, hệ thống đặt lại `attempts` và `next_attempt_at` trên dòng đang chờ. Xem [luồng gửi email](03-system-architecture.md) để biết thời hạn OTP và lịch thử lại.
 
 ### 2.3.2. Nhà xe, địa điểm và phương tiện
 
@@ -261,11 +280,11 @@ Các khóa `PRIMARY KEY`/`UNIQUE` tạo hoặc dựa trên index tương ứng t
 | Lịch sử đặt vé | `bookings.user_id` |
 | Danh sách booking của chuyến | `bookings.trip_id` |
 
-**Phân biệt thiết kế với triển khai:** Sau V16, các index `idx_routes_destination_id`, `idx_trips_route_id`, `idx_vehicles_operator_id`, `idx_trips_vehicle_id` đã được bỏ theo migration; PK/UNIQUE và các unique index nghiệp vụ được giữ. Không có migration tạo composite index `(route_id, departure_time)`; đây chỉ là lựa chọn tối ưu dự kiến. Trạng thái `pg_indexes` của database đang chạy chưa xác minh.
+[V17](../src/main/resources/db/migration/V17__index_trip_and_booking_lookups.sql) tạo index `trips(route_id, departure_time)`, index riêng trên `trips(departure_time, id)` cho các chuyến `SCHEDULED` và hai index theo `bookings.user_id`, `bookings.trip_id`. [V19](../src/main/resources/db/migration/V19__create_email_outbox.sql) thêm index `email_outbox(next_attempt_at)` để tìm thư đến hạn.
 
 ## 2.6. Migration và vận hành schema
 
-Schema được quản lý bởi **Flyway** khi ứng dụng khởi động, với 16 file V1–V16 trong source. Các mốc thay đổi đáng chú ý đã đối chiếu migration là:
+Khi chạy Java trực tiếp, ứng dụng gọi Flyway lúc khởi động. Khi chạy cả hai file Compose, service `migrate` chạy trước các backend.
 
 | Migration | Nội dung đối chiếu từ migration SQL |
 |---|---|
@@ -275,6 +294,8 @@ Schema được quản lý bởi **Flyway** khi ứng dụng khởi động, v�
 | V13 | Chuẩn hóa và kiểm soát trùng nhà xe |
 | V14 | Ràng buộc duy nhất tuyến theo cặp điểm đi/đến có hướng |
 | V15, V16 | V15 chuẩn hóa/kiểm soát biển số và thêm hai index tăng tốc; V16 bỏ bốn index tăng tốc của V14/V15, giữ toàn bộ ràng buộc toàn vẹn |
+| V17 | Tăng tốc tìm chuyến và tra cứu vé theo tài khoản hoặc chuyến |
+| V19 | Thêm `email_outbox` và cho phép `email_verifications.code_hash` để trống khi chờ phát mã |
 
 Không sửa nội dung migration đã áp dụng trên database đang sử dụng. Nếu cần thay đổi schema, tạo migration mới và kiểm tra tương thích với dữ liệu cũ.
 

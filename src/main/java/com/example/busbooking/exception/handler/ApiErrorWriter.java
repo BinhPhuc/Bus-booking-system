@@ -2,6 +2,7 @@ package com.example.busbooking.exception.handler;
 
 import com.example.busbooking.dto.common.ErrorResponse;
 import jakarta.servlet.http.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.*;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
@@ -11,11 +12,10 @@ import java.time.Clock;
 import java.util.Map;
 
 @Component
+@RequiredArgsConstructor
 public class ApiErrorWriter {
     private final ObjectMapper mapper;
     private final Clock clock;
-
-    public ApiErrorWriter(ObjectMapper mapper, Clock clock) { this.mapper = mapper; this.clock = clock; }
 
     public ErrorResponse body(String path, int status, String error, String message, Map<String, String> details) {
         return new ErrorResponse(clock.instant(), status, error, message, path, details);

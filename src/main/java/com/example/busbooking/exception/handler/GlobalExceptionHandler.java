@@ -24,6 +24,7 @@ import com.example.busbooking.exception.TripConflictException;
 import com.example.busbooking.exception.VehicleIdentityLockedException;
 import com.example.busbooking.exception.VehicleInUseException;
 import com.example.busbooking.exception.VerificationRateLimitException;
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.transaction.CannotCreateTransactionException;
@@ -35,9 +36,9 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 import java.util.*;
 
 @RestControllerAdvice
+@RequiredArgsConstructor
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     private final ApiErrorWriter errors;
-    public GlobalExceptionHandler(ApiErrorWriter errors) { this.errors = errors; }
 
     @ExceptionHandler(InvalidAuthInputException.class)
     public ResponseEntity<Object> invalidInput(InvalidAuthInputException error, WebRequest request) {

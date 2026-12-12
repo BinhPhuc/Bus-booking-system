@@ -1,22 +1,19 @@
 package com.example.busbooking.config;
 
+import lombok.Getter;
+import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.util.Base64;
 
 @ConfigurationProperties(prefix = "jwt")
+@Getter
+@Setter
 public class JwtProperties {
     private String secret;
     private long expirationMs = 86_400_000;
     private String issuer = "busbooking";
-
-    public String getSecret() { return secret; }
-    public void setSecret(String secret) { this.secret = secret; }
-    public long getExpirationMs() { return expirationMs; }
-    public void setExpirationMs(long expirationMs) { this.expirationMs = expirationMs; }
-    public String getIssuer() { return issuer; }
-    public void setIssuer(String issuer) { this.issuer = issuer; }
 
     public SecretKey validatedSigningKey() {
         // Validate outside property binding so a rejected secret is never rendered in a binding error.

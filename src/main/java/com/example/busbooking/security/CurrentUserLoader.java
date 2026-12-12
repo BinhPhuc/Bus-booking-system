@@ -3,11 +3,11 @@ package com.example.busbooking.security;
 import com.example.busbooking.enums.UserStatus;
 import com.example.busbooking.exception.JwtAuthenticationException;
 import com.example.busbooking.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 public final class CurrentUserLoader {
     private final UserRepository users;
-
-    public CurrentUserLoader(UserRepository users) { this.users = users; }
 
     public AuthenticatedPrincipal loadById(Long userId) {
         if (userId == null || userId <= 0) { throw new JwtAuthenticationException(); }

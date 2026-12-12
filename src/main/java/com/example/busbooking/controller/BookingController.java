@@ -7,6 +7,7 @@ import com.example.busbooking.exception.ForbiddenOperationException;
 import com.example.busbooking.service.BookingService;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -15,12 +16,9 @@ import java.util.List;
 @RestController
 @RequestMapping("/api")
 @SecurityRequirement(name = "bearerAuth")
+@RequiredArgsConstructor
 public class BookingController {
     private final BookingService bookingService;
-
-    public BookingController(BookingService bookingService) {
-        this.bookingService = bookingService;
-    }
 
     @PostMapping("/bookings")
     public ResponseEntity<BookingResponse> create(@Valid @RequestBody BookingRequest request,

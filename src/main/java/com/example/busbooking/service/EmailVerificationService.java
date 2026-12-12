@@ -11,6 +11,7 @@ import com.example.busbooking.repository.EmailVerificationRepository;
 import com.example.busbooking.repository.UserRepository;
 import com.example.busbooking.security.HmacVerificationCodeProvider;
 import com.example.busbooking.util.DatabaseConstraints;
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +20,7 @@ import java.time.Duration;
 import java.time.Instant;
 
 @Service
+@RequiredArgsConstructor
 public class EmailVerificationService {
     public static final Duration CODE_TTL = Duration.ofMinutes(10);
     public static final Duration RESEND_COOLDOWN = Duration.ofSeconds(60);
@@ -29,15 +31,6 @@ public class EmailVerificationService {
     private final EmailOutboxRepository outbox;
     private final HmacVerificationCodeProvider codes;
     private final Clock clock;
-
-    public EmailVerificationService(UserRepository users, EmailVerificationRepository verifications,
-                                    EmailOutboxRepository outbox, HmacVerificationCodeProvider codes, Clock clock) {
-        this.users = users;
-        this.verifications = verifications;
-        this.outbox = outbox;
-        this.codes = codes;
-        this.clock = clock;
-    }
 
     @Transactional
     public UserEntity register(UserEntity pending) {

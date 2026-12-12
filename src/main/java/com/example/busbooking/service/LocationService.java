@@ -9,6 +9,7 @@ import com.example.busbooking.exception.DuplicateLocationException;
 import com.example.busbooking.exception.LocationInUseException;
 import com.example.busbooking.exception.ResourceNotFoundException;
 import com.example.busbooking.repository.LocationRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -18,14 +19,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
+@RequiredArgsConstructor
 public class LocationService {
     private final LocationRepository locations;
     private final LocationListCache listCache;
-
-    public LocationService(LocationRepository locations, LocationListCache listCache) {
-        this.locations = locations;
-        this.listCache = listCache;
-    }
 
     public Page<LocationResponse> search(String query, Pageable pageable) {
         String normalizedQuery = normalizeQuery(query);

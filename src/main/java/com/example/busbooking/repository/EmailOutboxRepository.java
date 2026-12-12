@@ -1,5 +1,6 @@
 package com.example.busbooking.repository;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,12 +13,9 @@ import java.util.function.IntFunction;
 import java.util.function.UnaryOperator;
 
 @Repository
+@RequiredArgsConstructor
 public class EmailOutboxRepository {
     private final JdbcTemplate jdbc;
-
-    public EmailOutboxRepository(JdbcTemplate jdbc) {
-        this.jdbc = jdbc;
-    }
 
     public void enqueue(long userId, Instant now) {
         jdbc.update("""

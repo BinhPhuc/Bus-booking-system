@@ -7,6 +7,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -20,17 +21,12 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 // Construct in the SecurityFilterChain in phase 3, not as an auto-registered servlet filter.
+@RequiredArgsConstructor
 public final class JwtAuthenticationFilter extends OncePerRequestFilter {
     private static final Pattern BEARER = Pattern.compile("Bearer ([^\\s]+)", Pattern.CASE_INSENSITIVE);
     private final JwtService jwt;
     private final CurrentUserLoader users;
     private final AuthenticationEntryPoint entryPoint;
-
-    public JwtAuthenticationFilter(JwtService jwt, CurrentUserLoader users, AuthenticationEntryPoint entryPoint) {
-        this.jwt = jwt;
-        this.users = users;
-        this.entryPoint = entryPoint;
-    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)

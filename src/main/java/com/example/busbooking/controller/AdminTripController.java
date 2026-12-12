@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -18,12 +19,9 @@ import java.time.LocalDate;
 @RestController
 @RequestMapping("/api/admin/trips")
 @SecurityRequirement(name = "bearerAuth")
+@RequiredArgsConstructor
 public class AdminTripController {
     private final TripService service;
-
-    public AdminTripController(TripService service) {
-        this.service = service;
-    }
 
     @GetMapping
     @Operation(summary = "List trips in all states with optional admin filters")

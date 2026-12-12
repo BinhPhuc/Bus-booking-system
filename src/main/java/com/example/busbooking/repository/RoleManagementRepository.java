@@ -1,17 +1,15 @@
 package com.example.busbooking.repository;
 
 import com.example.busbooking.enums.RoleName;
+import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import java.util.Optional;
 
 @Repository
+@RequiredArgsConstructor
 public class RoleManagementRepository {
     private final JdbcTemplate jdbc;
-
-    public RoleManagementRepository(JdbcTemplate jdbc) {
-        this.jdbc = jdbc;
-    }
 
     public Optional<Account> lockAccount(Long id) {
         return jdbc.query("""

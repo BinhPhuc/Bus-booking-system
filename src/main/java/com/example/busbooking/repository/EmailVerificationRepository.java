@@ -1,5 +1,6 @@
 package com.example.busbooking.repository;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -8,12 +9,9 @@ import java.time.Instant;
 import java.util.Optional;
 
 @Repository
+@RequiredArgsConstructor
 public class EmailVerificationRepository {
     private final JdbcTemplate jdbc;
-
-    public EmailVerificationRepository(JdbcTemplate jdbc) {
-        this.jdbc = jdbc;
-    }
 
     // Read the challenge in a separate statement after the account lock is acquired.
     // A joined query could retain an old challenge while waiting for the lock.

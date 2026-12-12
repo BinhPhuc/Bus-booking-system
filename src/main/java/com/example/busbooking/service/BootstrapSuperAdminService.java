@@ -9,22 +9,16 @@ import com.example.busbooking.exception.SuperAdminAlreadyExistsException;
 import com.example.busbooking.repository.RoleRepository;
 import com.example.busbooking.repository.UserRepository;
 import com.example.busbooking.security.BCryptPasswordHasher;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 @Service
+@RequiredArgsConstructor
 public class BootstrapSuperAdminService {
     private final UserRepository users;
     private final RoleRepository roles;
     private final BCryptPasswordHasher passwords;
     private final EmailVerificationService verification;
-
-    public BootstrapSuperAdminService(UserRepository users, RoleRepository roles,
-            BCryptPasswordHasher passwords, EmailVerificationService verification) {
-        this.users = users;
-        this.roles = roles;
-        this.passwords = passwords;
-        this.verification = verification;
-    }
 
     public Result bootstrap(RegisterRequest request) {
         if (request == null) { throw new IllegalStateException("Super admin bootstrap configuration is required"); }

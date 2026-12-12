@@ -13,6 +13,7 @@ import com.example.busbooking.exception.RouteInUseException;
 import com.example.busbooking.repository.LocationRepository;
 import com.example.busbooking.repository.RouteRepository;
 import com.example.busbooking.util.DatabaseConstraints;
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -20,14 +21,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class RouteService {
     private final RouteRepository routes;
     private final LocationRepository locations;
-
-    public RouteService(RouteRepository routes, LocationRepository locations) {
-        this.routes = routes;
-        this.locations = locations;
-    }
 
     @Transactional(readOnly = true)
     public Page<RouteResponse> search(Long originId, Long destinationId, RouteStatus status, Pageable pageable) {

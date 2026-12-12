@@ -1,277 +1,97 @@
 # 3. Kiến trúc hệ thống
 
+Backend Spring Boot phục vụ API đặt vé xe khách. Mỗi yêu cầu nghiệp vụ đi qua **Controller → Service → Repository**. PostgreSQL giữ dữ liệu chính. Redis giảm số truy vấn đọc lặp lại. Việc gửi OTP chạy nền để thời gian phản hồi đăng ký ít phụ thuộc vào SMTP.
 
-## 3.1. Tổng quan
-
-BusBooking là backend hỗ trợ quản lý tài khoản, xác thực email, danh mục nhà xe/địa điểm/phương tiện/tuyến đường, tìm kiếm chuyến xe và đặt vé. Ứng dụng được xây dựng bằng **Java 21, Spring Boot**, giao tiếp qua **REST/JSON**, lưu trữ trên **PostgreSQL** và quản lý thay đổi schema bằng **Flyway**.
-
-Về tổ chức phần mềm, hệ thống kết hợp:
-
-- **Kiến trúc phân lớp:** phân chia trách nhiệm thành các lớp tiếp nhận API, xử lý nghiệp vụ và truy cập dữ liệu.
-- **Ports và Adapters:** nghiệp vụ khai báo các *port* (interface) để làm việc với repository, xác thực và gửi thông báo; các lớp hạ tầng cung cấp implementation tương ứng.
-
-Đây là **một ứng dụng backend** được phân tách thành các package. Client có thể là Postman hoặc một giao diện web/mobile sử dụng API; tài liệu này không mặc định frontend đã được triển khai.
-
-```mermaid
-flowchart TB
-    C["Client: Postman / Web / Mobile"] -->|HTTP / JSON| S["Spring Security / HTTP Filters"]
-    S --> A["API: Controllers, DTOs, DTO Mappers"]
-    A --> B["Business: Services, Commands, Rules"]
-    B --> D["Domain: Models, Enums, Exceptions"]
-    B --> P["Outbound Ports: Repository / Security / Notification"]
-    PA["Persistence Adapters: Spring Data JPA, Mappers"] -.->|implements| P
-    SA["Security Adapters: JWT, BCrypt, HMAC"] -.->|implements| P
-    EA["SMTP Email Adapter"] -.->|implements| P
-    PA --> DB[(PostgreSQL)]
-    EA --> SMTP["SMTP Server / Mailpit (môi trường test)"]
-```
-
-**Lưu ý:** Sơ đồ trên thể hiện cả luồng tương tác và quan hệ triển khai interface. Các mũi tên `implements` **không** có nghĩa Business phụ thuộc vào lớp adapter. Nhánh JPA được minh họa; `EmailVerificationRepositoryAdapter` và `RoleManagementRepositoryAdapter` còn dùng `JdbcTemplate` trực tiếp.
-
-## 3.2. Các thành phần và trách nhiệm
-
-| Thành phần | Package chính | Vai trò |
-|---|---|---|
-| API | `api/controller`, `api/dto`, `api/mapper`, `api/validation` | Nhận request, xác thực dữ liệu ở ranh giới HTTP, ánh xạ DTO và trả response |
-| Business | `business/service`, `business/command`, `business/result` | Điều phối use case, kiểm tra quy tắc nghiệp vụ, tạo kết quả độc lập với định dạng HTTP |
-| Outbound Ports | `business/port/repository`, `business/port/security`, `business/port/notification` | Định nghĩa các hợp đồng cần dùng từ hạ tầng |
-| Domain | `domain/model`, `domain/enums`, `domain/exception` | Mô hình nghiệp vụ, trạng thái và ngoại lệ nghiệp vụ |
-| Persistence | `data/adapter`, `data/repository`, `data/entity`, `data/mapper` | Hiện thực repository port bằng JPA/mapping domain ↔ entity; OTP và quản lý role còn dùng `JdbcTemplate` |
-| Security | `security`, `security/ratelimit` | Xác thực JWT, mã hóa mật khẩu, HMAC OTP, giới hạn tần suất và xử lý lỗi truy cập |
-| Notification | `notification` | Adapter gửi email xác minh qua SMTP |
-| Cross-cutting | `config`, `exception` | Cấu hình ứng dụng, OpenAPI, biểu diễn lỗi HTTP và xử lý exception tập trung |
-| Persistence schema | `src/main/resources/db/migration` | Các migration Flyway cho PostgreSQL (V1–V16 trong cây source được cung cấp) |
-
-### API layer
-
-Các controller hiện có được tổ chức theo nhóm nghiệp vụ:
-
-- **Tài khoản/quyền:** `AuthController`, `UserController`, `RoleManagementController`.
-- **Đọc dữ liệu công khai hoặc theo quyền:** `LocationController`, `TripController`, `BookingController`.
-- **Quản trị:** `AdminBookingController`, `AdminLocationController`, `AdminOperatorController`, `AdminRouteController`, `AdminTripController`, `AdminVehicleController`.
-
-Mỗi controller làm việc với DTO của `api/dto` và mapper của `api/mapper`. **Không có** một `AdminController` chung trong cây source hiện tại; chức năng quản trị được tách theo tài nguyên. Mô tả đường dẫn/HTTP method chi tiết thuộc `04-api-design.md` và file OpenAPI xuất từ ứng dụng.
-
-### Business và Domain
-
-Các service hiện diện trong `business/service` gồm `AuthService`, `EmailVerificationService`, `UserService`, `RoleManagementService`, `BootstrapSuperAdminService`, `OperatorService`, `LocationService`, `VehicleService`, `RouteService`, `TripService`, `BookingService`, cùng các chính sách đầu vào như `AuthInputPolicy` và `OperatorInputPolicy`.
-
-- **Business service** thực hiện luồng use case, phối hợp các port và áp dụng điều kiện nghiệp vụ.
-- **Domain model / enum** biểu diễn `User`, `Operator`, `Vehicle`, `Route`, `Trip`, `Booking` cùng các trạng thái liên quan.
-- **Domain exception** biểu diễn các tình huống nghiệp vụ, ví dụ `InsufficientSeatsException`, `TripConflictException`, `ForbiddenOperationException`, `DuplicateRouteException`.
-
-Những quy tắc như quyền sở hữu booking, số ghế khả dụng hoặc trạng thái chuyến không nên được viết lặp lại trong controller hay repository adapter.
-
-## 3.3. Quy tắc phụ thuộc (Dependency Rule)
-
-Cần phân biệt **luồng gọi lúc chạy** và **phụ thuộc khi biên dịch**:
-
-**Luồng gọi khi xử lý HTTP:** Sơ đồ minh họa nhánh Spring Data JPA; adapter OTP/role có nhánh JDBC trực tiếp tới PostgreSQL.
-
-```mermaid
-flowchart TD
-    A["Client"]
-    B["Security Filters"]
-    C["Controller"]
-    D["Business Service"]
-    E["Repository Port"]
-    F["Persistence Adapter"]
-    G["Spring Data JPA"]
-    H[("PostgreSQL")]
-
-    A --> B
-    B --> C
-    C --> D
-    D --> E
-    E --> F
-    F --> G
-    G --> H
-```
-
-**Phụ thuộc ở mã nguồn:**
-
-```mermaid
-flowchart TD
-    API["api/controller"]
-    SERVICE["business/service"]
-    PORT["business/port"]
-    DOMAIN["domain"]
-
-    ADAPTER["data/adapter"]
-    REPO["data/repository"]
-    JPA["Spring Data JPA"]
-
-    SECURITY["security"]
-    NOTIFICATION["notification"]
-
-    API --> SERVICE
-    SERVICE --> PORT
-    SERVICE --> DOMAIN
-
-    ADAPTER -->|implements| PORT
-    ADAPTER --> DOMAIN
-    ADAPTER --> REPO
-    REPO --> JPA
-
-    SECURITY -.->|implements relevant ports| PORT
-    NOTIFICATION -.->|implements notification port| PORT
-```
-
-Ví dụ có thể đối chiếu trong source:
-
-| Vai trò | Class/interface |
-|---|---|
-| Repository port | `business/port/repository/BookingRepository.java` |
-| Implementation | `data/adapter/BookingRepositoryAdapter.java` |
-| Truy cập JPA | `data/repository/SpringDataBookingRepository.java` |
-| Persistence entity | `data/entity/BookingEntity.java` |
-| Mapping | `data/mapper/BookingPersistenceMapper.java` |
-
-`BookingService` sử dụng hợp đồng repository của tầng nghiệp vụ thay vì cần biết trực tiếp cơ chế JPA hoặc PostgreSQL. Cách tách này giúp thay implementation lưu trữ và viết kiểm thử bằng fake/mock repository dễ hơn. Việc tất cả class đều tuân thủ quy tắc này cần được kiểm tra bằng import/dependency thực tế, không thể kết luận chỉ từ cấu trúc thư mục.
-
-## 3.4. Các thành phần chức năng
+## 3.1. Từ HTTP đến dữ liệu
 
 ```mermaid
 flowchart LR
-    subgraph API["HTTP API"]
-        AUTH["Auth / User / Role Controllers"]
-        CAT["Location / Trip Controllers"]
-        BOOK["Booking Controllers"]
-        ADMIN["Admin Resource Controllers"]
-    end
-
-    subgraph BIZ["Business Services"]
-        AS["Auth / Email Verification / User / Role"]
-        CS["Operator / Location / Vehicle / Route / Trip"]
-        BS["BookingService"]
-    end
-
-    subgraph PORTS["Outbound Ports"]
-        RP["Repository Ports"]
-        SP["Password / Token / OTP Ports"]
-        EP["EmailVerificationSender"]
-    end
-
-    AUTH --> AS
-    CAT --> CS
-    BOOK --> BS
-    ADMIN --> CS
-    ADMIN --> BS
-    AS --> RP
-    AS --> SP
-    AS --> EP
-    CS --> RP
-    BS --> RP
-
-    DP["Data Adapters + Spring Data JPA"] -.->|implements| RP
-    XP["Security Implementations"] -.->|implements| SP
-    MP["SmtpEmailVerificationSender"] -.->|implements| EP
-    DP --> PG[(PostgreSQL)]
-    MP --> MAIL["SMTP"]
+    H[HTTP] --> F[Spring Security] --> C[Controller]
+    C --> S[Service] --> R[Repository] --> P[(PostgreSQL)]
+    S --> K[Cache] --> D[(Redis)]
+    W[EmailOutboxWorker] --> E[EmailOutboxDispatcher]
+    E --> R
+    E --> M[SMTP]
 ```
 
-Sơ đồ nhóm các controller/service để dễ nhìn, **không biểu diễn đầy đủ mọi lời gọi giữa từng class**. Ví dụ một Admin Controller có thể dùng service nghiệp vụ tương ứng; không có `AdminService` tổng hợp.
+| Thành phần | Trách nhiệm | Ví dụ |
+| --- | --- | --- |
+| [Controller](../src/main/java/com/example/busbooking/controller/) | Đọc URL, tham số và DTO đầu vào, lấy danh tính người gọi, trả DTO và mã HTTP | `BookingController.create` trả `201` |
+| [Service](../src/main/java/com/example/busbooking/service/) | Kiểm tra quy tắc, quyết định khi nào đọc cache và xác định phạm vi giao dịch | `BookingService.create` trừ ghế và tạo vé trong cùng giao dịch |
+| [Repository](../src/main/java/com/example/busbooking/repository/) | Thực hiện truy vấn qua Spring Data JPA hoặc `JdbcTemplate` | `TripRepository.findByIdForUpdate` khóa dòng chuyến |
 
-## 3.5. Luồng xử lý nghiệp vụ điển hình
+Controller công khai và controller quản trị có thể dùng chung service. Chẳng hạn, `TripController` và `AdminTripController` cùng gọi `TripService`. Các lớp hỗ trợ bảo mật, cache và gửi thư có nhiệm vụ riêng. Xem [hướng dẫn đọc mã](05-source-code-design.md) để tra cứu theo endpoint.
 
-### Đặt vé: `POST /api/bookings`
+## 3.2. Đặt vé và hủy vé
+
+Khi nhiều người đặt cùng một chuyến, **số ghế trong PostgreSQL sau khi khóa dòng chuyến** quyết định ai đặt được vé. Hai backend dùng chung cơ sở dữ liệu nên quy tắc này vẫn đúng khi nginx chuyển yêu cầu tới các tiến trình khác nhau.
 
 ```mermaid
 sequenceDiagram
-    actor Client
-    participant SEC as JWT / Security Filters
-    participant API as BookingController
-    participant BIZ as BookingService
-    participant PORT as Repository Ports
-    participant ADP as Data Adapters / JPA
-    participant DB as PostgreSQL
-
-    Client->>SEC: POST /api/bookings + Bearer token
-    SEC->>API: Request sau khi qua kiểm tra bảo mật
-    API->>BIZ: Dữ liệu yêu cầu đã được chuyển đổi
-    BIZ->>PORT: Tra cứu user / trip / booking theo use case
-    PORT->>ADP: Gọi implementation
-    ADP->>DB: Truy vấn và cập nhật dữ liệu
-    DB-->>ADP: Kết quả
-    ADP-->>PORT: Domain object / kết quả
-    PORT-->>BIZ: Dữ liệu nghiệp vụ
-    BIZ-->>API: Kết quả đặt vé hoặc lỗi nghiệp vụ
-    API-->>Client: JSON + HTTP status
+    participant C as BookingController
+    participant S as BookingService
+    participant T as TripRepository
+    participant B as BookingRepository
+    C->>S: create(userId, request)
+    S->>T: findByIdForUpdate(tripId)
+    T-->>S: Chuyến đã khóa
+    alt Chuyến hợp lệ và đủ ghế
+        S->>T: Trừ ghế trên entity và flush()
+        S->>B: save(booking)
+        B-->>S: Vé đã lưu
+        S-->>C: BookingResponse sau commit
+    else Không đủ ghế
+        S-->>C: InsufficientSeatsException
+        Note over C: Handler trả 409
+    end
 ```
 
-`BookingService.create/cancel` và `TripService.create/update/cancel` có `@Transactional`. Tạo Booking khóa Trip bằng `PESSIMISTIC_WRITE`, giảm ghế bằng update có điều kiện không âm rồi lưu Booking; lỗi lưu được rollback cùng giao dịch. Hủy Booking khóa Booking rồi Trip, kiểm tra capacity, hoàn ghế rồi đổi trạng thái. Transaction OTP và đổi role nằm tại adapter JDBC; SMTP được gọi sau khi tài khoản/challenge đã commit. Có integration test cho ghế cuối và rollback; trạng thái pass hiện tại chưa xác minh.
+- **Tạo vé** — [BookingService](../src/main/java/com/example/busbooking/service/BookingService.java) yêu cầu số lượng dương, chuyến `SCHEDULED` và đủ ghế. Vé lưu đơn giá tại thời điểm đặt. `flush()` gửi thay đổi số ghế xuống PostgreSQL trước khi lưu vé. Nếu ghi vé thất bại, cả giao dịch được hoàn tác.
+- **Hủy vé** — Service khóa vé trước, kiểm tra chủ vé hoặc quyền quản trị rồi khóa chuyến. Số ghế sau khi hoàn phải nằm trong sức chứa của xe. Chuyển vé sang `CANCELLED` và hoàn ghế diễn ra trong cùng giao dịch. Hủy lại trả `400`.
+- **Quản lý chuyến** — Khi đổi xe, `TripService` tính số ghế còn lại từ sức chứa xe mới và tổng số ghế đã xác nhận. Chuyến còn vé `CONFIRMED` không thể bị hủy.
+- **Giới hạn tranh chấp** — [BookingConcurrencyLimiter](../src/main/java/com/example/busbooking/filter/BookingConcurrencyLimiter.java) giới hạn mặc định 6 thao tác tạo hoặc hủy vé đồng thời trên mỗi backend, trước khi mở giao dịch. Chờ quá 500 ms trả `503` kèm `Retry-After: 1`. Cạn ghế trả `409 INSUFFICIENT_SEATS`.
 
-### Đăng ký và xác thực email
+Với mỗi chuyến, tổng `available_seats` và số ghế của các vé `CONFIRMED` phải bằng sức chứa của xe. [Kiểm thử tích hợp](../src/test/java/com/example/busbooking/integration/TripBookingIntegrationTest.java) và [báo cáo tải](../load-tests/results/mvc/REPORT.md) kiểm tra tính nhất quán khi nhiều người cùng đặt.
 
-1. `AuthController` nhận yêu cầu; `AuthService` và `EmailVerificationService` xử lý nghiệp vụ tài khoản/xác minh.
-2. Business sử dụng `UserRepository`, `EmailVerificationRepository` và các port mật khẩu/OTP.
-3. `BCryptPasswordHasher` và `HmacVerificationCodeProvider` là các thành phần hiện thực xử lý bảo mật tương ứng.
-4. `SmtpEmailVerificationSender` kết nối tới dịch vụ SMTP; **Mailpit** có thể đóng vai trò SMTP kiểm thử trong môi trường phát triển.
-5. Khi đăng nhập, JWT được cấp và các request tiếp theo được kiểm tra ở tầng Security.
+## 3.3. Dữ liệu đọc và cache
 
-Cây source có `BootstrapSuperAdminService` và `RoleManagementService`; chi tiết điều kiện tạo SUPER_ADMIN, nâng/hạ quyền và quy tắc xác minh email cần tham chiếu API/kiểm thử hiện hành, thay vì suy ra chỉ từ tên class.
+| Yêu cầu | Cách đọc | Khi dữ liệu thay đổi |
+| --- | --- | --- |
+| `GET /api/trips` | [TripSearchCache](../src/main/java/com/example/busbooking/cache/TripSearchCache.java) dùng khóa theo bộ lọc, trang và kích thước trang. Thời hạn tối đa 45 giây. | Bỏ qua việc lưu trang có chuyến sắp khởi hành trong khoảng này. Đặt hoặc hủy vé có thể khiến số ghế hiển thị trên trang cũ chậm cập nhật. |
+| `GET /api/trips/{tripId}` | Đọc chi tiết trực tiếp từ PostgreSQL. | Truy vấn lại khi có yêu cầu mới. |
+| `GET /api/locations` | [LocationListCache](../src/main/java/com/example/busbooking/cache/LocationListCache.java) lưu danh sách công khai không lọc trong 24 giờ. | Sau khi giao dịch thay đổi địa điểm thành công, service đánh dấu cache hết hiệu lực. Redis kiểm tra dấu này trước khi ghi để tránh đưa dữ liệu cũ vào lại. |
 
-## 3.6. Bảo mật và xử lý lỗi
+Khi Redis gặp lỗi đọc, service vẫn có thể lấy dữ liệu từ PostgreSQL. Tìm chuyến chỉ trả các chuyến `SCHEDULED` chưa khởi hành, sắp theo giờ khởi hành rồi theo ID. Trang đầu là `page=0`, mặc định `limit=20` và tối đa 100 phần tử.
 
-### Authentication & Authorization
+## 3.4. Đăng ký và xác minh email
 
-- `SecurityConfig` tổ chức các thành phần Spring Security và quy tắc truy cập HTTP.
-- `JwtAuthenticationFilter`, `JwtService` và `CurrentUserLoader` tham gia xử lý request có Bearer token.
-- `BCryptPasswordHasher`, `HmacVerificationCodeProvider` tương ứng với mật khẩu và mã OTP.
-- `security/ratelimit` gồm `AuthRateLimitFilter`, `AuthRequestRateLimiter` và cấu hình liên quan đến giới hạn request xác thực.
-- Role nghiệp vụ được biểu diễn bằng `RoleName`; code hiện có các thành phần quản lý role/SUPER_ADMIN. Quyền truy cập cụ thể phải lấy từ `SecurityConfig` và service tương ứng.
+1. [AuthService](../src/main/java/com/example/busbooking/service/AuthService.java) chuẩn hóa dữ liệu và băm mật khẩu bằng BCrypt. [EmailVerificationService](../src/main/java/com/example/busbooking/service/EmailVerificationService.java) lưu tài khoản, yêu cầu xác minh và một dòng `email_outbox` trong cùng giao dịch. Đăng ký thành công trả `201`. Yêu cầu gửi lại mã trả `202`.
+2. [EmailOutboxWorker](../src/main/java/com/example/busbooking/notification/EmailOutboxWorker.java) trên mỗi backend gọi [EmailOutboxDispatcher](../src/main/java/com/example/busbooking/service/EmailOutboxDispatcher.java). [EmailOutboxRepository](../src/main/java/com/example/busbooking/repository/EmailOutboxRepository.java) dùng `FOR UPDATE SKIP LOCKED` để nhận công việc đến hạn và cập nhật lần thử kế tiếp.
+3. Dispatcher phát mã, lưu HMAC vào `email_verifications` và gửi thư qua SMTP bên ngoài giao dịch. OTP có hiệu lực 10 phút từ khi phát mã. Khi gửi thành công, worker xóa yêu cầu tương ứng.
+4. Nếu SMTP lỗi, lượt xử lý hiện tại dừng. Mặc định hệ thống thử tối đa 5 lần, với các khoảng chờ 30, 60, 120 và 240 giây trước các lần thử lại. Vì vậy khi điều tra thư đến chậm, cần xem cả hàng đợi và kết quả gửi thư.
+5. Khi OTP đúng, service đánh dấu email đã xác minh và xóa yêu cầu xác minh trong một giao dịch. Sau đó người dùng có thể đăng nhập.
+
+## 3.5. Xác thực, phân quyền và lỗi
+
+[SecurityConfig](../src/main/java/com/example/busbooking/config/SecurityConfig.java) khai báo các URL công khai và vai trò cần thiết cho từng phương thức HTTP. [JwtAuthenticationFilter](../src/main/java/com/example/busbooking/filter/JwtAuthenticationFilter.java) kiểm tra Bearer token. [CurrentUserLoader](../src/main/java/com/example/busbooking/security/CurrentUserLoader.java) đọc tài khoản và vai trò hiện tại bằng `UserRepository`. Service kiểm tra thêm các điều kiện gắn với dữ liệu, chẳng hạn chủ sở hữu vé và điều kiện nâng quyền.
+
+Giới hạn tần suất đăng ký, đăng nhập và OTP được tính riêng trên mỗi backend. Vượt giới hạn trả `429`. Lỗi từ bộ lọc bảo mật, controller và đường dẫn xử lý lỗi của Spring đều dùng định dạng [ErrorResponse](../src/main/java/com/example/busbooking/dto/common/ErrorResponse.java). Xem [hợp đồng API](04-api-design.md) để phân biệt `401`, `403` và lỗi nghiệp vụ.
+
+## 3.6. Triển khai và theo dõi
 
 ```mermaid
-flowchart TD
-    A(["Client"])
-    B["HTTP Filters / JWT"]
-    C{"Xác thực và phân quyền hợp lệ?"}
-    D["Controller"]
-    E["Business Service"]
-    F{"Đáp ứng quy tắc nghiệp vụ?"}
-    G["Xử lý nghiệp vụ"]
-    H["Trả HTTP Response"]
-    I["401 Unauthorized / 403 Forbidden"]
-    J["Trả lỗi nghiệp vụ phù hợp"]
-    K(["Kết thúc"])
-
-    A --> B --> C
-
-    C -->|Có| D
-    C -->|Không| I --> K
-
-    D --> E --> F
-
-    F -->|Có| G --> H --> K
-    F -->|Không| J --> K
+flowchart TB
+    Client --> N["nginx · 8086"]
+    N --> A["backend-1 · 8085"]
+    N --> B["backend-2 · 8085"]
+    A & B --> PG[(PostgreSQL)]
+    A & B --> Redis[(Redis)]
+    A & B --> Mailpit
+    Flyway --> PG
+    Grafana --> Prometheus
+    Prometheus -->|Actuator| A & B
 ```
 
-### Exception handling
+[Compose hạ tầng](../compose.yaml) cung cấp PostgreSQL, Redis, Mailpit và các dịch vụ giám sát. [Compose ứng dụng](../compose.app.yaml) chạy `migrate` một lần trước hai backend. Các backend kiểm tra schema khi khởi động. [nginx](../nginx/nginx.conf) đợi hai backend sẵn sàng rồi phân phối yêu cầu lần lượt giữa chúng. Khi chạy Java trực tiếp, Flyway mặc định chạy trong ứng dụng.
 
-- `domain/exception`: mô tả lỗi nghiệp vụ, không gắn trực tiếp với JSON HTTP.
-- `exception/GlobalExceptionHandler`, `ErrorResponse`, `ApiErrorWriter`: hỗ trợ chuyển lỗi sang phản hồi API.
-- `JsonAuthenticationEntryPoint`, `JsonAccessDeniedHandler` và `ApiExceptionBoundaryFilter`: xử lý một số trường hợp lỗi tại ranh giới Security/filter.
-
-Việc ánh xạ lỗi sang HTTP 400/401/403/404/409 phải căn cứ vào handler thực tế và đặc tả OpenAPI; không nên cố định mã lỗi chỉ từ tên exception.
-
-## 3.7. Kiến trúc dữ liệu và triển khai
-
-### Database
-
-Ứng dụng sử dụng **PostgreSQL**; phần `data` sử dụng **Spring Data JPA** cùng **JdbcTemplate** cho OTP/quản lý role; `email_verifications` không có JPA Entity riêng. `Flyway` lưu lịch sử thay đổi schema trong `src/main/resources/db/migration/` với các file V1–V16 theo cây source được cung cấp.
-
-Tài liệu thiết kế bảng, khóa ngoại, constraint và index: [`02-database-design.md`](02-database-design.md).
-
-### Môi trường chạy
-
-```mermaid
-flowchart LR
-    C["HTTP Client"] --> APP["Spring Boot Backend"]
-    APP -->|JDBC| PG[(PostgreSQL)]
-    APP -->|SMTP| SMTP["SMTP server / Mailpit khi test"]
-```
-
-- **Chạy ứng dụng:** có thể thực thi Spring Boot trên máy hoặc trong container; chi tiết port, biến môi trường, health check và các service của Docker Compose phải lấy từ cấu hình triển khai thực tế.
-- **Docker/Compose:** phục vụ đóng gói và khởi chạy môi trường phát triển/đánh giá. Không mặc định mọi thành phần ở sơ đồ đều có container riêng.
-- **Kaggle CPU:** bài kiểm thử tải Pha 1 chạy Java, PostgreSQL và Locust trong notebook, **không phải sơ đồ triển khai Docker production**. Xem [`../load-tests/README.md`](../load-tests/README.md) để biết baseline.
-
+[Prometheus](../monitoring/prometheus.yml) thu thập `/actuator/prometheus` của từng backend. Khi đặt vé chậm, đối chiếu thời gian chờ khóa `booking.trip.lock.wait` với `booking.concurrency.active` và `booking.concurrency.rejected`. Với OTP, theo dõi `email.outbox.deliveries` cùng số dòng chờ trong `email_outbox`. Xem [hướng dẫn chạy](06-running-guide.md) và [thiết kế cơ sở dữ liệu](02-database-design.md).

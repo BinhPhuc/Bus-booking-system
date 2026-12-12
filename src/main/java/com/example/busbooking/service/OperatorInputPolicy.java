@@ -1,16 +1,17 @@
 package com.example.busbooking.service;
 
 import com.example.busbooking.exception.InvalidOperatorInputException;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 final class OperatorInputPolicy {
     private static final Pattern EMAIL = Pattern.compile(
             "[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@"
                     + "[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+");
     private static final Pattern PHONE = Pattern.compile("0(?:[35789][0-9]{8}|2[0-9]{9})");
-
-    private OperatorInputPolicy() { }
 
     static String text(String raw, String field, int maxLength) {
         String value = raw == null ? "" : raw.strip().replaceAll("\\s+", " ");

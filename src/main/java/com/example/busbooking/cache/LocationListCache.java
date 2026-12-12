@@ -1,6 +1,7 @@
 package com.example.busbooking.cache;
 
 import com.example.busbooking.dto.location.response.LocationResponse;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
@@ -18,6 +19,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 @Component
+@RequiredArgsConstructor
 public class LocationListCache {
     private static final Logger LOGGER = LoggerFactory.getLogger(LocationListCache.class);
     private static final String KEY = "busbooking:locations:list:v1";
@@ -34,11 +36,6 @@ public class LocationListCache {
 
     private final StringRedisTemplate redis;
     private final ObjectMapper json;
-
-    public LocationListCache(StringRedisTemplate redis, ObjectMapper json) {
-        this.redis = redis;
-        this.json = json;
-    }
 
     public List<LocationResponse> get(Supplier<List<LocationResponse>> load) {
         String cached;

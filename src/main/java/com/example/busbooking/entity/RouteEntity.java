@@ -2,9 +2,14 @@ package com.example.busbooking.entity;
 
 import com.example.busbooking.enums.RouteStatus;
 import jakarta.persistence.*;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "routes")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class RouteEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -25,17 +30,9 @@ public class RouteEntity {
     @Column(nullable = false, length = 20)
     private RouteStatus status;
 
-    protected RouteEntity() {}
-
     public RouteEntity(LocationEntity origin, LocationEntity destination, int estimatedDurationMinutes, RouteStatus status) {
         updateDetails(origin, destination, estimatedDurationMinutes, status);
     }
-
-    public Long getId() { return id; }
-    public RouteStatus getStatus() { return status; }
-    public LocationEntity getOrigin() { return origin; }
-    public LocationEntity getDestination() { return destination; }
-    public int getEstimatedDurationMinutes() { return estimatedDurationMinutes; }
 
     public void updateDetails(LocationEntity origin, LocationEntity destination, int estimatedDurationMinutes, RouteStatus status) {
         this.origin = origin;

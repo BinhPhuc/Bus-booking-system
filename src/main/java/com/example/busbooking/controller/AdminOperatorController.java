@@ -9,6 +9,7 @@ import com.example.busbooking.service.OperatorService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import java.net.URI;
@@ -16,12 +17,9 @@ import java.net.URI;
 @RestController
 @RequestMapping("/api/admin/operators")
 @SecurityRequirement(name = "bearerAuth")
+@RequiredArgsConstructor
 public class AdminOperatorController {
     private final OperatorService service;
-
-    public AdminOperatorController(OperatorService service) {
-        this.service = service;
-    }
 
     @GetMapping
     @Operation(summary = "List bus operators with optional text and status filters")
