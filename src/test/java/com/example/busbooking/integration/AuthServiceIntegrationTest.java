@@ -1,21 +1,33 @@
 package com.example.busbooking.integration;
 
-import com.example.busbooking.business.command.*;
 import com.example.busbooking.business.port.notification.EmailVerificationSender;
-import com.example.busbooking.business.port.repository.*;
-import com.example.busbooking.business.port.security.*;
-import com.example.busbooking.business.result.IssuedToken;
-import com.example.busbooking.business.service.*;
-import com.example.busbooking.domain.enums.*;
-import com.example.busbooking.domain.exception.*;
-import com.example.busbooking.domain.model.*;
+import com.example.busbooking.business.port.repository.EmailOutboxRepository;
+import com.example.busbooking.business.port.repository.EmailVerificationRepository;
+import com.example.busbooking.business.port.repository.RoleRepository;
+import com.example.busbooking.business.port.repository.UserRepository;
+import com.example.busbooking.business.port.security.PasswordHasher;
+import com.example.busbooking.business.port.security.VerificationCodeProvider;
+import com.example.busbooking.domain.model.User;
+import com.example.busbooking.dto.auth.request.LoginRequest;
+import com.example.busbooking.dto.auth.request.RegisterRequest;
+import com.example.busbooking.dto.auth.request.VerifyEmailRequest;
+import com.example.busbooking.enums.RoleName;
+import com.example.busbooking.enums.UserStatus;
+import com.example.busbooking.exception.DuplicateEmailException;
+import com.example.busbooking.exception.EmailDeliveryException;
+import com.example.busbooking.exception.InvalidCredentialsException;
+import com.example.busbooking.exception.InvalidVerificationCodeException;
+import com.example.busbooking.exception.VerificationRateLimitException;
+import com.example.busbooking.security.IssuedToken;
+import com.example.busbooking.service.AuthService;
+import com.example.busbooking.service.EmailOutboxDispatcher;
+import com.example.busbooking.service.EmailVerificationService;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
-
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -60,7 +72,7 @@ class AuthServiceIntegrationTest {
 
     @Test
     void registrationSendsOtpAndLoginSucceedsOnlyAfterOneTimeVerification() {
-        var registered = auth.register(command(EMAIL));
+        var registered = auth.register(request(EMAIL));
         assertThat(registered.emailVerified()).isFalse();
         // Registration only queues the mail; nothing is sent until the outbox runs.
         assertThat(deliveries).isEmpty();
@@ -83,12 +95,12 @@ class AuthServiceIntegrationTest {
 
     @Test
     void wrongAttemptsPersistAndFiveFailuresBlockEvenCorrectCode() {
-        auth.register(command(EMAIL));
+        auth.register(request(EMAIL));
         deliver();
         String code = deliveries.getFirst().code();
         String wrong = code.equals("000000") ? "111111" : "000000";
         for (int attempt = 1; attempt <= 5; attempt++) {
-            assertThatThrownBy(() -> verification.verify(new VerifyEmailCommand(EMAIL, wrong)))
+            assertThatThrownBy(() -> verification.verify(new VerifyEmailRequest(EMAIL, wrong)))
                     .isInstanceOf(InvalidVerificationCodeException.class);
             assertThat(jdbc.queryForObject("SELECT failed_attempts FROM email_verifications WHERE user_id = ?",
                     Integer.class, users.findByEmail(EMAIL).orElseThrow().getId())).isEqualTo(attempt);
@@ -99,7 +111,7 @@ class AuthServiceIntegrationTest {
 
     @Test
     void expiresExactlyAtTenMinutesWithoutSleeping() {
-        auth.register(command(EMAIL));
+        auth.register(request(EMAIL));
         deliver();
         clock.advance(Duration.ofMinutes(10));
         assertThatThrownBy(this::verifyLatest).isInstanceOf(InvalidVerificationCodeException.class);
@@ -107,7 +119,7 @@ class AuthServiceIntegrationTest {
 
     @Test
     void rejectsOtpThatExpiresWhileVerificationWaitsForTheAccountLock() throws Exception {
-        auth.register(command(EMAIL));
+        auth.register(request(EMAIL));
         deliver();
         long userId = users.findByEmail(EMAIL).orElseThrow().getId();
         var executor = Executors.newSingleThreadExecutor();
@@ -142,7 +154,7 @@ class AuthServiceIntegrationTest {
 
     @Test
     void resendingHasCooldownAndInvalidatesPreviousChallenge() {
-        auth.register(command(EMAIL));
+        auth.register(request(EMAIL));
         deliver();
         String oldCode = deliveries.getFirst().code();
         assertThatThrownBy(() -> verification.resend(EMAIL)).isInstanceOf(VerificationRateLimitException.class);
@@ -156,22 +168,22 @@ class AuthServiceIntegrationTest {
         };
         verification.resend(" AUTH.PHASE1.USER@EXAMPLE.COM ");
         // The previous code stops working as soon as a new one is requested.
-        assertThatThrownBy(() -> verification.verify(new VerifyEmailCommand(EMAIL, oldCode)))
+        assertThatThrownBy(() -> verification.verify(new VerifyEmailRequest(EMAIL, oldCode)))
                 .isInstanceOf(InvalidVerificationCodeException.class);
         dispatcher(replacementCodes, this::record).dispatchDue();
         assertThat(deliveries).hasSize(2);
-        assertThatThrownBy(() -> verification.verify(new VerifyEmailCommand(EMAIL, oldCode)))
+        assertThatThrownBy(() -> verification.verify(new VerifyEmailRequest(EMAIL, oldCode)))
                 .isInstanceOf(InvalidVerificationCodeException.class);
         verifyLatest();
     }
 
     @Test
     void resendingAfterLockoutRestoresAttemptsButNotBeforeCooldown() {
-        auth.register(command(EMAIL));
+        auth.register(request(EMAIL));
         deliver();
         String wrong = deliveries.getFirst().code().equals("000000") ? "111111" : "000000";
         for (int i = 0; i < 5; i++) {
-            assertThatThrownBy(() -> verification.verify(new VerifyEmailCommand(EMAIL, wrong)))
+            assertThatThrownBy(() -> verification.verify(new VerifyEmailRequest(EMAIL, wrong)))
                     .isInstanceOf(InvalidVerificationCodeException.class);
         }
         clock.advance(Duration.ofSeconds(60));
@@ -184,7 +196,7 @@ class AuthServiceIntegrationTest {
     @Test
     void verifiedUnknownAndInactiveAccountsDoNotReceiveResendMail() {
         verification.resend("auth.phase1.missing@example.com");
-        auth.register(command(EMAIL));
+        auth.register(request(EMAIL));
         deliver();
         verifyLatest();
         clock.advance(Duration.ofMinutes(1));
@@ -198,7 +210,7 @@ class AuthServiceIntegrationTest {
 
     @Test
     void inactivePendingUserCannotVerifyOrReceiveResend() {
-        auth.register(command(EMAIL));
+        auth.register(request(EMAIL));
         deliver();
         jdbc.update("UPDATE users SET status = 'INACTIVE' WHERE email = ?", EMAIL);
         assertThatThrownBy(this::verifyLatest).isInstanceOf(InvalidVerificationCodeException.class);
@@ -212,7 +224,7 @@ class AuthServiceIntegrationTest {
     void legacyUnverifiedUserCanRequestFirstChallengeAfterMigration() {
         users.save(new User(null, "Hoang", EMAIL, passwords.hash("Password123"), "0901234567",
                 roles.findByName(RoleName.USER).orElseThrow(), UserStatus.ACTIVE, null, null));
-        assertThatThrownBy(() -> verification.verify(new VerifyEmailCommand(EMAIL, "012345")))
+        assertThatThrownBy(() -> verification.verify(new VerifyEmailRequest(EMAIL, "012345")))
                 .isInstanceOf(InvalidVerificationCodeException.class);
         verification.resend(EMAIL);
         deliver();
@@ -223,7 +235,7 @@ class AuthServiceIntegrationTest {
 
     @Test
     void concurrentResendSendsOnlyOneEmailAndCooldownIsAtomic() throws Exception {
-        auth.register(command(EMAIL));
+        auth.register(request(EMAIL));
         deliver();
         clock.advance(Duration.ofSeconds(60));
         CyclicBarrier start = new CyclicBarrier(2);
@@ -240,7 +252,7 @@ class AuthServiceIntegrationTest {
     @Test
     void smtpFailureKeepsTheMailQueuedAndItIsRetriedAfterTheDelay() {
         // Registration succeeds while the mail server is down.
-        auth.register(command(EMAIL));
+        auth.register(request(EMAIL));
         var failing = dispatcher(codes, (email, code, expiry) -> { throw new EmailDeliveryException(); });
         assertThat(failing.dispatchDue().failed()).isEqualTo(1);
         assertThat(users.findByEmail(EMAIL)).isPresent();
@@ -255,7 +267,7 @@ class AuthServiceIntegrationTest {
 
     @Test
     void mailIsDroppedAfterTheLastAttemptAndResendQueuesItAgain() {
-        auth.register(command(EMAIL));
+        auth.register(request(EMAIL));
         var failing = dispatcher(codes, (email, code, expiry) -> { throw new EmailDeliveryException(); });
         for (int attempt = 1; attempt <= MAX_SEND_ATTEMPTS; attempt++) {
             assertThat(failing.dispatchDue().failed()).isEqualTo(1);
@@ -296,7 +308,7 @@ class AuthServiceIntegrationTest {
         };
         AuthService concurrent = auth(synchronizedUsers, verification);
         List<String> outcomes = parallel(() -> {
-            try { concurrent.register(command(EMAIL)); return "created"; }
+            try { concurrent.register(request(EMAIL)); return "created"; }
             catch (DuplicateEmailException duplicate) { return "duplicate"; }
         });
         assertThat(outcomes).containsExactlyInAnyOrder("created", "duplicate");
@@ -307,7 +319,7 @@ class AuthServiceIntegrationTest {
 
     @Test
     void concurrentVerificationConsumesCodeOnlyOnce() throws Exception {
-        auth.register(command(EMAIL));
+        auth.register(request(EMAIL));
         deliver();
         CyclicBarrier start = new CyclicBarrier(2);
         var outcomes = parallel(() -> {
@@ -337,14 +349,14 @@ class AuthServiceIntegrationTest {
         deliveries.add(new Delivery(email, code, expiresAt));
     }
 
-    private RegisterCommand command(String email) {
-        return new RegisterCommand("Nguyễn Văn Huy Hoàng", email, "Password123", "+84901234567");
+    private RegisterRequest request(String email) {
+        return new RegisterRequest("Nguyễn Văn Huy Hoàng", email, "Password123", "+84901234567");
     }
 
-    private LoginCommand login() { return new LoginCommand(EMAIL, "Password123"); }
+    private LoginRequest login() { return new LoginRequest(EMAIL, "Password123"); }
 
     private void verifyLatest() {
-        verification.verify(new VerifyEmailCommand(EMAIL, deliveries.getLast().code()));
+        verification.verify(new VerifyEmailRequest(EMAIL, deliveries.getLast().code()));
     }
 
     private static void await(CyclicBarrier barrier) {

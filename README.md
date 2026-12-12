@@ -35,31 +35,37 @@ Hệ thống tập trung giải quyết các vấn đề chính sau:
 
 ## 3. Kiến trúc, công nghệ và tổ chức mã nguồn
 
-BusBooking là **modular monolith**, kết hợp **Layered Architecture** với **Ports và Adapters**. Controller tiếp nhận HTTP; Business xử lý nghiệp vụ qua các interface (*ports*); adapter hiện thực truy cập dữ liệu, bảo mật và gửi email.
+BusBooking là ứng dụng Spring Boot cung cấp REST API. Nhóm đang chuyển từng luồng sang **Controller → Service → Repository**. Với thao tác tạo địa điểm, controller nhận `LocationRequest`, service kiểm tra dữ liệu rồi gọi trực tiếp Spring Data JPA. Khi giao dịch thành công, service yêu cầu làm mới cache danh sách địa điểm.
 
 ```mermaid
 flowchart LR
-    Client[Client / Postman] --> Security[Spring Security]
-    Security --> API[Controller / DTO]
-    API --> Business[Business Services]
-    Business --> Domain[Domain]
-    Business --> Ports[Outbound Ports]
-    Adapter[Infrastructure Adapters] -.->|implements| Ports
-    Adapter --> DB[(PostgreSQL)]
-    Adapter --> SMTP[SMTP / Mailpit]
+    Client --> Security[Spring Security]
+    Security --> C[AdminLocationController]
+    C --> S[LocationService]
+    S --> R[LocationRepository]
+    R --> DB[(PostgreSQL)]
+    S --> Cache[LocationListCache]
+    Cache --> Redis[(Redis)]
 ```
 
 ```text
 src/main/java/com/example/busbooking/
-├── api/           # Controllers, DTOs, mappers, validation
-├── business/      # Services, commands, ports, results
-├── domain/        # Models, enums, business exceptions
-├── data/          # JPA entities, repositories, adapters, mappers
-├── security/      # JWT, BCrypt, HMAC OTP, rate limiting
-├── notification/  # SMTP email adapter
-├── config/        # Cấu hình ứng dụng
-└── exception/     # Chuẩn hóa lỗi HTTP
+├── controller/    # REST endpoint và tài liệu OpenAPI trong docs/
+├── service/       # Nghiệp vụ và giao dịch
+├── repository/    # Truy vấn Spring Data JPA
+├── entity/        # Ánh xạ bảng PostgreSQL
+├── dto/           # request/ và response/ theo nghiệp vụ, common/ cho DTO dùng chung
+├── enums/         # Trạng thái và vai trò
+├── annotation/    # Annotation kiểm tra dữ liệu và validator/
+├── cache/         # Redis cho danh sách địa điểm và tìm chuyến
+├── config/        # Cấu hình Spring
+├── exception/     # Ngoại lệ và handler/ chuyển lỗi thành phản hồi HTTP
+├── filter/        # Bộ lọc HTTP và giới hạn đặt vé đồng thời
+├── security/      # JWT, BCrypt, HMAC OTP và giới hạn tần suất
+└── notification/  # Worker outbox và gửi email qua SMTP
 ```
+
+Các luồng đang chuyển đổi còn dùng `business/port/`, `data/adapter/`, `data/mapper/` và `domain/model/`. Xem tiến độ theo từng nhóm nghiệp vụ trong [PLAN.md](PLAN.md).
 
 | Thành phần | Công nghệ và cách sử dụng |
 |---|---|
@@ -101,7 +107,7 @@ Khi kết nối database thành công, **Flyway kiểm tra/áp dụng các migra
 | [2 Thiết kế database](docs/02-database-design.md) | ERD, ràng buộc, Flyway migrations |
 | [3 Kiến trúc hệ thống (pha 1)](docs/03-system-architecture.md) | Thành phần, kiến trúc và hướng phụ thuộc |
 | [4 Thiết kế API](docs/04-api-design.md) | Các API, phân quyền và hợp đồng |
-| [5 Tổ chức mã nguồn](docs/05-source-code-design.md) | Tổ chức packages, services, ports và adapters |
+| [5 Tổ chức mã nguồn](docs/05-source-code-design.md) | Cấu trúc bàn giao pha 1 và trách nhiệm của từng thành phần |
 | [6 Hướng dẫn chạy](docs/06-running-guide.md) | Cấu hình, khởi chạy, kiểm tra và xử lý lỗi |
 | [7 Kết quả kiểm thử tải](load-tests/README.md) | Kết quả baseline Locust, CSV và console |
 | [8 Hướng dẫn kiểm thử tải](load-tests/scripts/load_testing.md) | Hướng dẫn chạy Locust, tạo fixture và phân tích kết quả |

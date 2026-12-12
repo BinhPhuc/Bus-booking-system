@@ -1,5 +1,6 @@
 package com.example.busbooking.security;
 
+import com.example.busbooking.config.JwtProperties;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.time.*;

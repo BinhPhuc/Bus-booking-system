@@ -1,6 +1,6 @@
 package com.example.busbooking.security;
 
-import com.example.busbooking.exception.ApiErrorWriter;
+import com.example.busbooking.exception.handler.ApiErrorWriter;
 import jakarta.servlet.http.*;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.web.access.AccessDeniedHandler;

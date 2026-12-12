@@ -1,7 +1,7 @@
 package com.example.busbooking.data.mapper;
 
-import com.example.busbooking.data.entity.RoleEntity;
 import com.example.busbooking.domain.model.Role;
+import com.example.busbooking.entity.RoleEntity;
 import org.springframework.stereotype.Component;
 
 @Component

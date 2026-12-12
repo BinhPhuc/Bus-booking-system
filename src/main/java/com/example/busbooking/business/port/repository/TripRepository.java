@@ -1,14 +1,13 @@
 package com.example.busbooking.business.port.repository;
 
+import com.example.busbooking.domain.model.Trip;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.example.busbooking.domain.model.Trip;
-
 import java.time.LocalDate;
 import java.util.Optional;
 
 public interface TripRepository {
-    Page<Trip> findForAdmin(Long routeId, com.example.busbooking.domain.enums.TripStatus status, LocalDate departureDate, Pageable pageable);
+    Page<Trip> findForAdmin(Long routeId, com.example.busbooking.enums.TripStatus status, LocalDate departureDate, Pageable pageable);
 
     Trip save(Trip trip);
 

@@ -1,6 +1,7 @@
 package com.example.busbooking.security;
 
-import com.example.busbooking.domain.exception.InvalidAuthInputException;
+import com.example.busbooking.config.PasswordEncoderConfig;
+import com.example.busbooking.exception.InvalidAuthInputException;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;

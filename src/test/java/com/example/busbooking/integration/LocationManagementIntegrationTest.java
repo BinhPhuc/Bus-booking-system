@@ -1,19 +1,24 @@
 package com.example.busbooking.integration;
 
-import com.example.busbooking.data.cache.LocationListCache;
-import com.example.busbooking.domain.model.Location;
+import com.example.busbooking.cache.LocationListCache;
+import com.example.busbooking.dto.location.request.LocationRequest;
+import com.example.busbooking.dto.location.response.LocationResponse;
 import com.example.busbooking.security.JwtService;
+import com.example.busbooking.service.LocationService;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionTemplate;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.*;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
@@ -32,6 +37,8 @@ class LocationManagementIntegrationTest {
     @Autowired JwtService jwt;
     @Autowired StringRedisTemplate redis;
     @Autowired LocationListCache listCache;
+    @Autowired LocationService locations;
+    @Autowired TransactionTemplate transactions;
     String suffix;
     Long admin;
     Long user;
@@ -160,9 +167,30 @@ class LocationManagementIntegrationTest {
         }
     }
 
+    @Test void transactionReadsItsOwnWritesAndRollbackPreservesCachedList() {
+        redis.delete(LOCATION_LIST_KEY);
+        try {
+            locations.search("", Pageable.unpaged());
+            String cached = redis.opsForValue().get(LOCATION_LIST_KEY);
+            assertThat(cached).isNotNull();
+
+            transactions.executeWithoutResult(transaction -> {
+                LocationResponse created = locations.create(new LocationRequest("Pending " + suffix, "Province", "Address"));
+                assertThat(locations.search("", Pageable.unpaged()).getContent()).contains(created);
+                assertThat(redis.opsForValue().get(LOCATION_LIST_KEY)).isEqualTo(cached);
+                transaction.setRollbackOnly();
+            });
+
+            assertThat(redis.opsForValue().get(LOCATION_LIST_KEY)).isEqualTo(cached);
+            assertThat(locations.search(suffix, Pageable.unpaged()).getContent()).isEmpty();
+        } finally {
+            redis.delete(LOCATION_LIST_KEY);
+        }
+    }
+
     @Test void invalidationPreventsAnOlderReadFromRestoringTheCache() {
-        List<Location> stale = List.of(new Location(1L, "Stale", "Province", "Address"));
-        List<Location> current = List.of(new Location(2L, "Current", "Province", "Address"));
+        List<LocationResponse> stale = List.of(new LocationResponse(1L, "Stale", "Province", "Address"));
+        List<LocationResponse> current = List.of(new LocationResponse(2L, "Current", "Province", "Address"));
         redis.delete(LOCATION_LIST_KEY);
         try {
             assertThat(listCache.get(() -> {

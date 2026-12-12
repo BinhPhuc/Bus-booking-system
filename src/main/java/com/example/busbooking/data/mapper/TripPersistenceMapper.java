@@ -1,9 +1,9 @@
 package com.example.busbooking.data.mapper;
 
-import com.example.busbooking.data.entity.TripEntity;
-import com.example.busbooking.domain.model.Trip;
 import com.example.busbooking.domain.model.RouteSummary;
+import com.example.busbooking.domain.model.Trip;
 import com.example.busbooking.domain.model.VehicleSummary;
+import com.example.busbooking.entity.TripEntity;
 import org.springframework.stereotype.Component;
 
 @Component

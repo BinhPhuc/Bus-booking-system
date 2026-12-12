@@ -1,7 +1,12 @@
 package com.example.busbooking.integration;
 
-import com.example.busbooking.business.service.*;
+import com.example.busbooking.dto.trip.request.TripRequest;
+import com.example.busbooking.exception.BusinessException;
+import com.example.busbooking.exception.InsufficientSeatsException;
+import com.example.busbooking.exception.TripConflictException;
 import com.example.busbooking.security.JwtService;
+import com.example.busbooking.service.BookingService;
+import com.example.busbooking.service.TripService;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -10,8 +15,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
-import com.example.busbooking.business.command.SaveTripCommand;
-import com.example.busbooking.domain.exception.*;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import java.math.BigDecimal;
@@ -19,6 +22,7 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.Supplier;
+
 import static org.assertj.core.api.Assertions.*;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -212,8 +216,8 @@ class AdminManagementIntegrationTest {
         }
     }
 
-    SaveTripCommand command(Long vehicleId) {
-        return new SaveTripCommand(route, vehicleId, LocalDateTime.of(2026, 11, 10, 8, 0),
+    TripRequest request(Long vehicleId) {
+        return new TripRequest(route, vehicleId, LocalDateTime.of(2026, 11, 10, 8, 0),
                 LocalDateTime.of(2026, 11, 10, 10, 0), new BigDecimal("150000"));
     }
 
@@ -279,7 +283,7 @@ class AdminManagementIntegrationTest {
         Long id = createTrip();
         bookings.create(user, id, "First", "0901234567", 3);
         Long replacement = insertVehicle(5);
-        Throwable failure = compete(() -> trips.update(id, command(replacement)),
+        Throwable failure = compete(() -> trips.update(id, request(replacement)),
                 () -> bookings.create(otherUser, id, "Other", "0901234567", 3));
         assertThat(failure).isInstanceOf(InsufficientSeatsException.class);
         assertThat(jdbc.queryForObject("SELECT vehicle_id FROM trips WHERE id = ?", Long.class, id)).isEqualTo(replacement);
@@ -290,7 +294,7 @@ class AdminManagementIntegrationTest {
         Long id = createTrip();
         Long replacement = insertVehicle(3);
         Throwable failure = compete(() -> bookings.create(user, id, "First", "0901234567", 4),
-                () -> trips.update(id, command(replacement)));
+                () -> trips.update(id, request(replacement)));
         assertThat(failure).isInstanceOf(TripConflictException.class);
         assertThat(jdbc.queryForObject("SELECT vehicle_id FROM trips WHERE id = ?", Long.class, id)).isEqualTo(vehicle);
         assertSeatInvariant(id, 10, 4);
@@ -431,7 +435,7 @@ class AdminManagementIntegrationTest {
         bookings.create(user, id, "Passenger", "0901234567", 3);
         Long replacement = insertVehicle(5);
         assertThatThrownBy(() -> new TransactionTemplate(transactionManager).executeWithoutResult(tx -> {
-            trips.update(id, command(replacement));
+            trips.update(id, request(replacement));
             throw new IllegalStateException("Force transaction rollback after trip flush");
         })).isInstanceOf(IllegalStateException.class);
         assertThat(jdbc.queryForObject("SELECT vehicle_id FROM trips WHERE id = ?", Long.class, id)).isEqualTo(vehicle);
@@ -443,9 +447,9 @@ class AdminManagementIntegrationTest {
         var booking = bookings.create(user, id, "Passenger", "0901234567", 3);
         Long replacement = insertVehicle(5);
         new TransactionTemplate(transactionManager).executeWithoutResult(tx -> {
-            var managedBooking = entityManager.find(com.example.busbooking.data.entity.BookingEntity.class, booking.getId());
+            var managedBooking = entityManager.find(com.example.busbooking.entity.BookingEntity.class, booking.getId());
             managedBooking.setPassengerName("Updated passenger");
-            var updated = trips.update(id, command(replacement));
+            var updated = trips.update(id, request(replacement));
             assertThat(updated.getVehicle().seatCapacity()).isEqualTo(5);
             assertThat(updated.getAvailableSeats()).isEqualTo(2);
             assertThat(entityManager.contains(managedBooking)).isTrue();

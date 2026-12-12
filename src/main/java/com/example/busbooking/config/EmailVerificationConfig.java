@@ -2,13 +2,11 @@ package com.example.busbooking.config;
 
 import com.example.busbooking.business.port.notification.EmailVerificationSender;
 import com.example.busbooking.business.port.repository.EmailOutboxRepository;
-import com.example.busbooking.business.port.repository.EmailVerificationRepository;
 import com.example.busbooking.business.port.security.VerificationCodeProvider;
-import com.example.busbooking.business.service.EmailOutboxDispatcher;
-import com.example.busbooking.business.service.EmailVerificationService;
 import com.example.busbooking.notification.EmailOutboxWorker;
 import com.example.busbooking.notification.SmtpEmailVerificationSender;
 import com.example.busbooking.security.HmacVerificationCodeProvider;
+import com.example.busbooking.service.EmailOutboxDispatcher;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -30,12 +28,6 @@ public class EmailVerificationConfig {
     public EmailVerificationSender emailVerificationSender(JavaMailSender sender,
                                                            @Value("${auth.mail-from}") String from) {
         return new SmtpEmailVerificationSender(sender, from);
-    }
-
-    @Bean
-    public EmailVerificationService emailVerificationService(EmailVerificationRepository repository,
-            VerificationCodeProvider codes, Clock clock) {
-        return new EmailVerificationService(repository, codes, clock);
     }
 
     @Bean

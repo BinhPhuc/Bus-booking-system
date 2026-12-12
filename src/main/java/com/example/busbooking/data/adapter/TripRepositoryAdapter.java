@@ -1,14 +1,13 @@
 package com.example.busbooking.data.adapter;
 
 import com.example.busbooking.business.port.repository.TripRepository;
-import com.example.busbooking.data.entity.TripEntity;
 import com.example.busbooking.data.mapper.TripPersistenceMapper;
-import com.example.busbooking.data.repository.SpringDataTripRepository;
 import com.example.busbooking.domain.model.Trip;
+import com.example.busbooking.entity.TripEntity;
+import com.example.busbooking.repository.SpringDataTripRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
-
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -37,7 +36,7 @@ public class TripRepositoryAdapter implements TripRepository {
     }
 
     @Override
-    public Page<Trip> findForAdmin(Long routeId, com.example.busbooking.domain.enums.TripStatus status,
+    public Page<Trip> findForAdmin(Long routeId, com.example.busbooking.enums.TripStatus status,
                                    LocalDate departureDate,
             Pageable pageable) {
         return springDataTripRepository.findForAdmin(routeId, status,

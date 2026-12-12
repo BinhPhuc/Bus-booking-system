@@ -1,6 +1,6 @@
 package com.example.busbooking.notification;
 
-import com.example.busbooking.business.service.EmailOutboxDispatcher;
+import com.example.busbooking.service.EmailOutboxDispatcher;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;

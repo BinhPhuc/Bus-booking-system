@@ -1,15 +1,20 @@
 package com.example.busbooking.integration;
 
-import com.example.busbooking.business.command.*;
 import com.example.busbooking.business.port.notification.EmailVerificationSender;
 import com.example.busbooking.business.port.repository.UserRepository;
 import com.example.busbooking.business.port.security.TokenProvider;
-import com.example.busbooking.business.service.AuthService;
-import com.example.busbooking.business.service.EmailOutboxDispatcher;
-import com.example.busbooking.business.service.EmailVerificationService;
-import com.example.busbooking.domain.enums.RoleName;
-import com.example.busbooking.domain.exception.InvalidCredentialsException;
-import com.example.busbooking.security.*;
+import com.example.busbooking.dto.auth.request.LoginRequest;
+import com.example.busbooking.dto.auth.request.RegisterRequest;
+import com.example.busbooking.dto.auth.request.VerifyEmailRequest;
+import com.example.busbooking.enums.RoleName;
+import com.example.busbooking.exception.InvalidCredentialsException;
+import com.example.busbooking.filter.JwtAuthenticationFilter;
+import com.example.busbooking.security.AuthenticatedPrincipal;
+import com.example.busbooking.security.CurrentUserLoader;
+import com.example.busbooking.security.JwtService;
+import com.example.busbooking.service.AuthService;
+import com.example.busbooking.service.EmailOutboxDispatcher;
+import com.example.busbooking.service.EmailVerificationService;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -19,8 +24,8 @@ import org.springframework.mock.web.*;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-
 import java.util.concurrent.atomic.AtomicReference;
+
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -62,11 +67,11 @@ class JwtAuthIntegrationTest {
         assertThat(registered.emailVerified()).isFalse();
         assertThatThrownBy(() -> auth.login(login())).isInstanceOf(InvalidCredentialsException.class);
         outbox.dispatchDue();
-        verification.verify(new VerifyEmailCommand(EMAIL, otp.get()));
+        verification.verify(new VerifyEmailRequest(EMAIL, otp.get()));
         var result = auth.login(login());
         assertThat(tokenProvider).isSameAs(jwt);
-        assertThat(jwt.verify(result.token().value()).userId()).isEqualTo(registered.id());
-        assertThat(result.token().expiresInSeconds()).isEqualTo(86400);
+        assertThat(jwt.verify(result.token()).userId()).isEqualTo(registered.id());
+        assertThat(result.expiresIn()).isEqualTo(86400);
         assertThat(users.findById(registered.id()).orElseThrow().getPasswordHash()).startsWith("$2a$10$");
     }
 
@@ -120,8 +125,8 @@ class JwtAuthIntegrationTest {
     private String verifiedToken() {
         auth.register(registration());
         outbox.dispatchDue();
-        verification.verify(new VerifyEmailCommand(EMAIL, otp.get()));
-        return auth.login(login()).token().value();
+        verification.verify(new VerifyEmailRequest(EMAIL, otp.get()));
+        return auth.login(login()).token();
     }
 
     private AuthenticatedPrincipal authenticate(String token) throws Exception {
@@ -158,9 +163,9 @@ class JwtAuthIntegrationTest {
         return request;
     }
 
-    private RegisterCommand registration() {
-        return new RegisterCommand("Nguyễn Văn Huy Hoàng", EMAIL, "Password123", "0901234567");
+    private RegisterRequest registration() {
+        return new RegisterRequest("Nguyễn Văn Huy Hoàng", EMAIL, "Password123", "0901234567");
     }
 
-    private LoginCommand login() { return new LoginCommand(EMAIL, "Password123"); }
+    private LoginRequest login() { return new LoginRequest(EMAIL, "Password123"); }
 }

@@ -1,10 +1,9 @@
 package com.example.busbooking.security;
 
 import com.example.busbooking.business.port.security.PasswordHasher;
-import com.example.busbooking.domain.exception.InvalidAuthInputException;
+import com.example.busbooking.exception.InvalidAuthInputException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
-
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
 

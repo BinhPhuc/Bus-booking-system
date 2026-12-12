@@ -1,7 +1,6 @@
 package com.example.busbooking.config;
 
-import com.example.busbooking.api.concurrency.BookingConcurrencyLimiter;
-import com.example.busbooking.api.concurrency.BookingConcurrencyProperties;
+import com.example.busbooking.filter.BookingConcurrencyLimiter;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;

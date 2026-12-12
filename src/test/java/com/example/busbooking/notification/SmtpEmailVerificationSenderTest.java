@@ -1,12 +1,13 @@
 package com.example.busbooking.notification;
 
-import com.example.busbooking.domain.exception.EmailDeliveryException;
+import com.example.busbooking.exception.EmailDeliveryException;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import java.time.Instant;
+
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 

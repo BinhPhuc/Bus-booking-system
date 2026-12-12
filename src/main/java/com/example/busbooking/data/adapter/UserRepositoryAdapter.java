@@ -1,14 +1,14 @@
 package com.example.busbooking.data.adapter;
 
 import com.example.busbooking.business.port.repository.UserRepository;
-import com.example.busbooking.data.entity.UserEntity;
 import com.example.busbooking.data.mapper.UserPersistenceMapper;
-import com.example.busbooking.data.repository.SpringDataUserRepository;
 import com.example.busbooking.domain.model.User;
-import com.example.busbooking.domain.enums.RoleName;
-import com.example.busbooking.domain.enums.UserStatus;
-import com.example.busbooking.domain.exception.SuperAdminAlreadyExistsException;
-import com.example.busbooking.domain.exception.DuplicateEmailException;
+import com.example.busbooking.entity.UserEntity;
+import com.example.busbooking.enums.RoleName;
+import com.example.busbooking.enums.UserStatus;
+import com.example.busbooking.exception.DuplicateEmailException;
+import com.example.busbooking.exception.SuperAdminAlreadyExistsException;
+import com.example.busbooking.repository.SpringDataUserRepository;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;

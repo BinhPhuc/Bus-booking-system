@@ -1,6 +1,6 @@
 package com.example.busbooking.domain.model;
 
-import com.example.busbooking.domain.enums.UserStatus;
+import com.example.busbooking.enums.UserStatus;
 import java.time.Instant;
 
 public final class User {

@@ -1,5 +1,6 @@
 package com.example.busbooking.security;
 
+import com.example.busbooking.exception.JwtAuthenticationException;
 import io.jsonwebtoken.Jwts;
 import org.junit.jupiter.api.Test;
 import java.time.*;

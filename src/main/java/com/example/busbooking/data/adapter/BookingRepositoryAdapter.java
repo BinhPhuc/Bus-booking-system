@@ -1,11 +1,10 @@
 package com.example.busbooking.data.adapter;
 
 import com.example.busbooking.business.port.repository.BookingRepository;
-import com.example.busbooking.data.entity.BookingEntity;
 import com.example.busbooking.data.mapper.BookingPersistenceMapper;
-import com.example.busbooking.data.repository.SpringDataBookingRepository;
-import com.example.busbooking.domain.enums.BookingStatus;
 import com.example.busbooking.domain.model.Booking;
+import com.example.busbooking.enums.BookingStatus;
+import com.example.busbooking.repository.SpringDataBookingRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;

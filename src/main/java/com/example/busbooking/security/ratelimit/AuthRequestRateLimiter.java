@@ -1,5 +1,6 @@
 package com.example.busbooking.security.ratelimit;
 
+import com.example.busbooking.config.AuthRateLimitProperties;
 import java.time.*;
 import java.util.*;
 

@@ -1,7 +1,6 @@
 package com.example.busbooking.domain.model;
 
-import com.example.busbooking.domain.enums.TripStatus;
-
+import com.example.busbooking.enums.TripStatus;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 

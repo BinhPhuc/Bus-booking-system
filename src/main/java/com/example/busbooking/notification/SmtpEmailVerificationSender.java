@@ -1,7 +1,7 @@
 package com.example.busbooking.notification;
 
 import com.example.busbooking.business.port.notification.EmailVerificationSender;
-import com.example.busbooking.domain.exception.EmailDeliveryException;
+import com.example.busbooking.exception.EmailDeliveryException;
 import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;

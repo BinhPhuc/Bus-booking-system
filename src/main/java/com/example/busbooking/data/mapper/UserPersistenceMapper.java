@@ -1,7 +1,7 @@
 package com.example.busbooking.data.mapper;
 
-import com.example.busbooking.data.entity.UserEntity;
 import com.example.busbooking.domain.model.User;
+import com.example.busbooking.entity.UserEntity;
 import org.springframework.stereotype.Component;
 import java.util.Locale;
 

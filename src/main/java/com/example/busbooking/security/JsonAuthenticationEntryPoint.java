@@ -1,6 +1,6 @@
 package com.example.busbooking.security;
 
-import com.example.busbooking.exception.ApiErrorWriter;
+import com.example.busbooking.exception.handler.ApiErrorWriter;
 import jakarta.servlet.http.*;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.AuthenticationException;

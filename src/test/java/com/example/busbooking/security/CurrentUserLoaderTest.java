@@ -1,8 +1,11 @@
 package com.example.busbooking.security;
 
 import com.example.busbooking.business.port.repository.UserRepository;
-import com.example.busbooking.domain.enums.*;
-import com.example.busbooking.domain.model.*;
+import com.example.busbooking.domain.model.Role;
+import com.example.busbooking.domain.model.User;
+import com.example.busbooking.enums.RoleName;
+import com.example.busbooking.enums.UserStatus;
+import com.example.busbooking.exception.JwtAuthenticationException;
 import org.junit.jupiter.api.Test;
 import java.util.Optional;
 

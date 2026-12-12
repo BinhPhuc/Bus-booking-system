@@ -1,6 +1,6 @@
 package com.example.busbooking.domain.model;
 
-import com.example.busbooking.domain.enums.RoleName;
+import com.example.busbooking.enums.RoleName;
 
 public final class Role {
     private final Long id;

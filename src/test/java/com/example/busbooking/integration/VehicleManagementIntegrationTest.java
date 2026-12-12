@@ -92,6 +92,8 @@ class VehicleManagementIntegrationTest {
                 .andExpect(jsonPath("$.operator.name").value("Second " + suffix))
                 .andExpect(jsonPath("$.vehicleType").value("Limousine"))
                 .andExpect(jsonPath("$.seatCapacity").value(35));
+        assertThat(jdbc.queryForObject("SELECT operator_id FROM vehicles WHERE id = ?", Long.class, vehicle))
+                .isEqualTo(second);
     }
 
     @Test void referencedIdentityIsLockedAndOperationalTripBlocksCapacityAndStatus() throws Exception {

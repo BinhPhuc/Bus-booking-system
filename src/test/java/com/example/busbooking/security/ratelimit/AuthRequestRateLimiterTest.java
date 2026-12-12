@@ -1,9 +1,11 @@
 package com.example.busbooking.security.ratelimit;
 
+import com.example.busbooking.config.AuthRateLimitProperties;
 import org.junit.jupiter.api.Test;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
+
 import static org.assertj.core.api.Assertions.*;
 
 class AuthRequestRateLimiterTest {
