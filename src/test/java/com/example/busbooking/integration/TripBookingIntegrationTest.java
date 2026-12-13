@@ -260,6 +260,29 @@ class TripBookingIntegrationTest {
     }
 
     @Test
+    void sameIdempotencyKeyReplaysBookingAfterSelloutAndRejectsChangedQuantity() throws Exception {
+        var request = post("/api/bookings")
+                .header("Authorization", "Bearer " + jwt.issue(userId).value())
+                .header("Idempotency-Key", fixture)
+                .contentType(APPLICATION_JSON);
+        var original = new BookingRequest(tripId, "Passenger", "0901234567", 4);
+        var changed = new BookingRequest(tripId, "Passenger", "0901234567", 1);
+
+        var created = mvc.perform(request.content(json.writeValueAsString(original)))
+                .andExpect(status().isCreated()).andReturn();
+        var booking = json.readValue(created.getResponse().getContentAsString(), BookingResponse.class);
+        mvc.perform(request)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(booking.id()));
+        mvc.perform(request.content(json.writeValueAsString(changed)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("IDEMPOTENCY_KEY_CONFLICT"));
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM bookings WHERE trip_id = ?", Long.class, tripId)).isOne();
+        assertThat(jdbc.queryForObject("SELECT available_seats FROM trips WHERE id = ?", Integer.class, tripId)).isZero();
+    }
+
+    @Test
     @Order(4)
     void bookingRejectsMissingInvalidAuthValidationAndInsufficientSeats() throws Exception {
         String body = """
