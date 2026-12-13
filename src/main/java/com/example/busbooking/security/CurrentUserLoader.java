@@ -1,22 +1,19 @@
 package com.example.busbooking.security;
 
-import com.example.busbooking.cache.PrincipalCache;
 import com.example.busbooking.enums.UserStatus;
 import com.example.busbooking.exception.JwtAuthenticationException;
 import com.example.busbooking.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.Cacheable;
 
 @RequiredArgsConstructor
-public final class CurrentUserLoader {
+public class CurrentUserLoader {
     private final UserRepository users;
-    private final PrincipalCache cache;
 
+    @Cacheable(cacheNames = "principals", cacheManager = "principalRedisCacheManager",
+            key = "#userId", condition = "#userId != null && #userId > 0", sync = true)
     public AuthenticatedPrincipal loadById(Long userId) {
         if (userId == null || userId <= 0) { throw new JwtAuthenticationException(); }
-        return cache.get(userId, () -> loadFromDatabase(userId));
-    }
-
-    private AuthenticatedPrincipal loadFromDatabase(Long userId) {
         var user = users.findById(userId).orElseThrow(JwtAuthenticationException::new);
         if (user.getStatus() != UserStatus.ACTIVE || !user.isEmailVerified()
                 || user.getRole() == null || user.getRole().getName() == null) {

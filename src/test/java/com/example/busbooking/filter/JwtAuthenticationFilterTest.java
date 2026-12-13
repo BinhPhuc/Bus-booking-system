@@ -1,6 +1,5 @@
 package com.example.busbooking.filter;
 
-import com.example.busbooking.cache.PrincipalCache;
 import com.example.busbooking.entity.RoleEntity;
 import com.example.busbooking.entity.UserEntity;
 import com.example.busbooking.enums.RoleName;
@@ -26,7 +25,7 @@ import static org.mockito.Mockito.*;
 
 class JwtAuthenticationFilterTest {
     private final UserRepository repository = mock(UserRepository.class);
-    private final CurrentUserLoader loader = new CurrentUserLoader(repository, PrincipalCache.disabled());
+    private final CurrentUserLoader loader = new CurrentUserLoader(repository);
     private final JwtService jwt = new JwtService(properties(), CLOCK);
     private final AtomicInteger denied = new AtomicInteger();
     private final AuthenticationEntryPoint entryPoint = (request, response, failure) -> {

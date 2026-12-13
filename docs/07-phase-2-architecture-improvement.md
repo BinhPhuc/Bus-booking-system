@@ -130,9 +130,9 @@ Không có chuyến nào bị bán vượt ghế.
 
 **Vấn đề:** mỗi request kèm token đều đọc lại thông tin người dùng từ database.
 
-Sau khi kiểm tra JWT, `CurrentUserLoader` tìm email và quyền theo khóa `busbooking:auth:principal:v1:{userId}`. Khi Redis gặp lỗi hoặc thiếu dữ liệu hợp lệ, ứng dụng đọc PostgreSQL và kiểm tra trạng thái tài khoản, xác minh email và quyền. Chỉ tài khoản đủ điều kiện mới được lưu vào Redis.
+Sau khi kiểm tra JWT, `CurrentUserLoader.loadById` dùng `@Cacheable` để lấy principal theo ID người dùng. Khi Redis gặp lỗi hoặc thiếu dữ liệu, ứng dụng đọc PostgreSQL và kiểm tra trạng thái tài khoản, xác minh email và quyền. Chỉ tài khoản đủ điều kiện mới được lưu vào Redis. Spring Cache lưu JSON theo khóa `busbooking:auth:principal:v2:{userId}` để tách biệt với định dạng cũ.
 
-Thời hạn mặc định là 60 giây. Đặt `AUTH_PRINCIPAL_CACHE_TTL=0` để tắt cache. Sau khi giao dịch đổi quyền thành công, `RoleManagementService` đánh dấu dữ liệu cũ là hết hiệu lực. Redis chỉ nhận kết quả đọc từ PostgreSQL nếu khóa chưa thay đổi trong lúc đọc. Nếu sửa trực tiếp bằng SQL hoặc Redis gặp lỗi khi vô hiệu hóa cache, quyền cũ có thể còn hiệu lực đến khi khóa hết hạn.
+Thời hạn mặc định là 60 giây. Đặt `AUTH_PRINCIPAL_CACHE_TTL=0` để tắt cache. `@CacheEvict` trên `RoleManagementService.changeRole` xóa principal sau khi giao dịch thành công. `@Cacheable(sync = true)` và cơ chế khóa của Spring Data Redis giúp thao tác xóa chờ lượt tải đang chạy cho cùng người dùng trên cả hai backend. Nếu sửa trực tiếp bằng SQL hoặc Redis gặp lỗi khi xóa cache, quyền cũ có thể còn hiệu lực đến khi khóa hết hạn.
 
 [PrincipalCacheIntegrationTest](../src/test/java/com/example/busbooking/integration/PrincipalCacheIntegrationTest.java) kiểm tra việc dùng lại dữ liệu, hết hạn, đổi quyền, rollback và ghi đồng thời. Các API như `GET /api/auth/me` vẫn đọc dữ liệu nghiệp vụ riêng. Chưa đo lại RPS, p95 và tỷ lệ lỗi bằng notebook pha 2.
 

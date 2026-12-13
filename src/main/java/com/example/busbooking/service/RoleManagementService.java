@@ -1,6 +1,5 @@
 package com.example.busbooking.service;
 
-import com.example.busbooking.cache.PrincipalCache;
 import com.example.busbooking.dto.user.response.UserResponse;
 import com.example.busbooking.enums.RoleName;
 import com.example.busbooking.exception.AccountNotEligibleException;
@@ -11,6 +10,7 @@ import com.example.busbooking.exception.ResourceNotFoundException;
 import com.example.busbooking.repository.RoleManagementRepository;
 import com.example.busbooking.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,9 +19,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class RoleManagementService {
     private final UserRepository users;
     private final RoleManagementRepository roles;
-    private final PrincipalCache principals;
 
     @Transactional
+    @CacheEvict(cacheNames = "principals", cacheManager = "principalRedisCacheManager", key = "#targetId")
     public UserResponse changeRole(Long actorId, Long targetId, RoleName role) {
         if (actorId == null || actorId <= 0) { throw new InvalidCredentialsException(); }
         var actor = roles.lockAccount(actorId).orElseThrow(InvalidCredentialsException::new);
@@ -36,11 +36,8 @@ public class RoleManagementService {
         if (role == RoleName.ADMIN && (!target.active() || !target.verified())) {
             throw new AccountNotEligibleException();
         }
-        if (target.role() != role) {
-            if (roles.updateRole(targetId, role) != 1) {
-                throw new IllegalStateException("Required managed role is missing");
-            }
-            principals.evictAfterCommit(targetId);
+        if (target.role() != role && roles.updateRole(targetId, role) != 1) {
+            throw new IllegalStateException("Required managed role is missing");
         }
         return users.findById(targetId).map(UserResponse::from).orElseThrow(ResourceNotFoundException::new);
     }

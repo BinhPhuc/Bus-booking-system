@@ -1,6 +1,5 @@
 package com.example.busbooking.integration;
 
-import com.example.busbooking.cache.PrincipalCache;
 import com.example.busbooking.enums.RoleName;
 import com.example.busbooking.exception.JwtAuthenticationException;
 import com.example.busbooking.security.AuthenticatedPrincipal;
@@ -10,7 +9,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.cache.CacheManager;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -19,19 +20,22 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 // The test profile turns the cache off; this class turns it back on.
 @SpringBootTest(properties = "auth.principal-cache.ttl=60s")
 @ActiveProfiles("test")
 class PrincipalCacheIntegrationTest {
-    private static final String KEY_PREFIX = "busbooking:auth:principal:v1:";
+    private static final String KEY_PREFIX = "busbooking:auth:principal:v2:";
 
     @Autowired CurrentUserLoader loader;
-    @Autowired PrincipalCache cache;
+    @Autowired @Qualifier("principalRedisCacheManager") CacheManager caches;
     @Autowired RoleManagementService roleChanges;
     @Autowired JdbcTemplate jdbc;
     @Autowired StringRedisTemplate redis;
@@ -95,15 +99,28 @@ class PrincipalCacheIntegrationTest {
         assertThat(loader.loadById(user).role()).isEqualTo(RoleName.USER);
     }
 
-    @Test void evictionPreventsAnOlderReadFromRestoringTheCache() {
+    @Test void evictionPreventsAnOlderReadFromRestoringTheCache() throws Exception {
+        roleChanges.changeRole(root, user, RoleName.ADMIN);
         var stale = new AuthenticatedPrincipal(user, "stale@principal-cache.test", RoleName.ADMIN);
-        var current = new AuthenticatedPrincipal(user, "current@principal-cache.test", RoleName.USER);
-        assertThat(cache.get(user, () -> {
-            cache.evictAfterCommit(user);
-            return stale;
-        })).isEqualTo(stale);
-        assertThat(cache.get(user, () -> current)).isEqualTo(current);
-        assertThat(cache.get(user, () -> stale)).isEqualTo(current);
+        var cache = caches.getCache("principals");
+        var loading = new CountDownLatch(1);
+        try (var pool = Executors.newSingleThreadExecutor()) {
+            var reader = pool.submit(() -> cache.get(user, () -> {
+                loading.countDown();
+                // Finish the old read only once the demotion has committed.
+                await().atMost(5, TimeUnit.SECONDS).untilAsserted(() ->
+                        assertThat(jdbc.queryForObject("""
+                                SELECT r.name FROM users u JOIN roles r ON u.role_id = r.id WHERE u.id = ?
+                                """, String.class, user)).isEqualTo("USER"));
+                return stale;
+            }));
+            assertThat(loading.await(5, TimeUnit.SECONDS)).isTrue();
+            // Another account must still be able to authenticate during this cache miss.
+            assertThat(loader.loadById(root).role()).isEqualTo(RoleName.SUPER_ADMIN);
+            roleChanges.changeRole(root, user, RoleName.USER);
+            assertThat(reader.get(5, TimeUnit.SECONDS)).isEqualTo(stale);
+            assertThat(loader.loadById(user).role()).isEqualTo(RoleName.USER);
+        }
     }
 
     private Long insertUser(String role, String prefix) {

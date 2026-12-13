@@ -1,6 +1,5 @@
 package com.example.busbooking.service;
 
-import com.example.busbooking.cache.PrincipalCache;
 import com.example.busbooking.entity.RoleEntity;
 import com.example.busbooking.entity.UserEntity;
 import com.example.busbooking.enums.RoleName;
@@ -21,8 +20,7 @@ import static org.mockito.Mockito.*;
 class RoleManagementServiceTest {
     private final UserRepository users = mock(UserRepository.class);
     private final RoleManagementRepository roles = mock(RoleManagementRepository.class);
-    private final PrincipalCache principals = mock(PrincipalCache.class);
-    private final RoleManagementService service = new RoleManagementService(users, roles, principals);
+    private final RoleManagementService service = new RoleManagementService(users, roles);
 
     @Test
     void superAdminPromotesVerifiedActiveUserAndCanDemoteAdmin() {
@@ -41,7 +39,6 @@ class RoleManagementServiceTest {
         when(roles.updateRole(2L, RoleName.USER)).thenReturn(1);
         when(users.findById(2L)).thenReturn(Optional.of(user(2L, RoleName.USER, UserStatus.INACTIVE, false)));
         assertThat(service.changeRole(1L, 2L, RoleName.USER).role()).isEqualTo(RoleName.USER);
-        verify(principals, times(2)).evictAfterCommit(2L);
     }
 
     @Test
@@ -51,7 +48,6 @@ class RoleManagementServiceTest {
         when(users.findById(2L)).thenReturn(Optional.of(user(2L, RoleName.USER, UserStatus.ACTIVE, true)));
         assertThat(service.changeRole(1L, 2L, RoleName.USER).role()).isEqualTo(RoleName.USER);
         verify(roles, never()).updateRole(anyLong(), any());
-        verifyNoInteractions(principals);
     }
 
     @Test

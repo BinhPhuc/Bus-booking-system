@@ -1,14 +1,19 @@
 package com.example.busbooking.config;
 
 import com.example.busbooking.cache.CachePolicy;
+import com.example.busbooking.cache.PrincipalCacheWriter;
 // import com.example.busbooking.cache.ReadThroughCacheWriter;
 import com.example.busbooking.dto.common.PageResponse;
 import com.example.busbooking.dto.location.response.LocationResponse;
 import com.example.busbooking.dto.trip.response.TripResponse;
+import com.example.busbooking.security.AuthenticatedPrincipal;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.CachingConfigurer;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.interceptor.CacheErrorHandler;
 import org.springframework.cache.interceptor.LoggingCacheErrorHandler;
+import org.springframework.cache.support.NoOpCacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
@@ -42,6 +47,25 @@ public class RedisCacheConfig implements CachingConfigurer {
                 .build();
     }
 
+    @Bean
+    public CacheManager principalRedisCacheManager(RedisConnectionFactory connectionFactory, ObjectMapper mapper,
+            @Value("${auth.principal-cache.ttl:60s}") Duration ttl) {
+        if (ttl.isNegative()) { throw new IllegalArgumentException("auth.principal-cache.ttl must not be negative"); }
+        // In Redis a zero TTL means no expiry. Here it must disable caching entirely.
+        if (ttl.isZero()) { return new NoOpCacheManager(); }
+
+        var serializer = new JacksonJsonRedisSerializer<>(mapper, AuthenticatedPrincipal.class);
+        var config = RedisCacheConfiguration.defaultCacheConfig()
+                .entryTtl(ttl)
+                .computePrefixWith(name -> "busbooking:auth:principal:v2:")
+                .serializeValuesWith(SerializationPair.fromSerializer(serializer))
+                .disableCachingNullValues();
+        return RedisCacheManager.builder(new PrincipalCacheWriter(lockingWriter(connectionFactory)))
+                .cacheDefaults(config)
+                .transactionAware()
+                .build();
+    }
+
     @Bean(name = "locationRedisCacheManager")
     public RedisCacheManager locationRedisCacheManager(RedisConnectionFactory connectionFactory, ObjectMapper mapper) {
         var type = mapper.getTypeFactory().constructCollectionType(List.class, LocationResponse.class);
@@ -52,14 +76,17 @@ public class RedisCacheConfig implements CachingConfigurer {
                 .serializeValuesWith(SerializationPair.fromSerializer(serializer))
                 .disableCachingNullValues();
 
-        // Wait for any in-flight list load before evicting after an admin change.
-        var writer = RedisCacheWriter.create(connectionFactory, options -> options.immediateWrites()
-                .enableLocking(lock -> lock.lockTimeout(RedisCacheWriter.TtlFunction.just(Duration.ofSeconds(30)))));
         // return RedisCacheManager.builder(ReadThroughCacheWriter.forLocations(connectionFactory))
-        return RedisCacheManager.builder(writer)
+        return RedisCacheManager.builder(lockingWriter(connectionFactory))
                 .cacheDefaults(config)
                 .transactionAware()
                 .build();
+    }
+
+    // Evictions wait for in-flight @Cacheable(sync = true) loads on either backend.
+    private RedisCacheWriter lockingWriter(RedisConnectionFactory connectionFactory) {
+        return RedisCacheWriter.create(connectionFactory, options -> options.immediateWrites()
+                .enableLocking(lock -> lock.lockTimeout(RedisCacheWriter.TtlFunction.just(Duration.ofSeconds(30)))));
     }
 
     @Override
