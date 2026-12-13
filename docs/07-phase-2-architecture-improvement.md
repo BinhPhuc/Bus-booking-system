@@ -130,7 +130,16 @@ Không có chuyến nào bị bán vượt ghế.
 
 **Vấn đề:** mỗi request kèm token đều đọc lại thông tin người dùng từ database.
 
-**Xử lý:** cache thông tin người dùng trong Redis với thời hạn ngắn. Chỉ làm nếu còn thời gian.
+**Xử lý:**
+
+- Bộ lọc JWT lưu email và role của người dùng vào Redis, thời hạn 60 giây (`AUTH_PRINCIPAL_CACHE_TTL`; đặt `0` để tắt).
+- Chỉ lưu tài khoản hợp lệ. Tài khoản bị khóa, chưa xác thực email hoặc không tồn tại không bao giờ được lưu.
+- Đổi role qua API thì xóa cache của người đó ngay sau khi transaction commit.
+- Redis lỗi thì đọc thẳng từ database như trước.
+
+**Kết quả mong đợi:** trong 60 giây, các request tiếp theo của cùng một người dùng không truy vấn bảng `users` để xác thực. Thay đổi làm trực tiếp trong database (không qua API) có hiệu lực sau tối đa 60 giây.
+
+**Trạng thái:** đã xong, chưa đo lại bằng notebook.
 
 ### B3. Mã nguồn chia theo tầng, các phần phụ thuộc chéo nhau
 

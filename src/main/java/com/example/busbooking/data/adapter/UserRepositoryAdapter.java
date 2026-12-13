@@ -9,6 +9,7 @@ import com.example.busbooking.domain.enums.RoleName;
 import com.example.busbooking.domain.enums.UserStatus;
 import com.example.busbooking.domain.exception.SuperAdminAlreadyExistsException;
 import com.example.busbooking.domain.exception.DuplicateEmailException;
+import com.example.busbooking.security.PrincipalCache;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
@@ -23,12 +24,14 @@ public class UserRepositoryAdapter implements UserRepository {
     private final SpringDataUserRepository repository;
     private final UserPersistenceMapper mapper;
     private final EntityManager entityManager;
+    private final PrincipalCache principals;
 
     public UserRepositoryAdapter(SpringDataUserRepository repository, UserPersistenceMapper mapper,
-                                 EntityManager entityManager) {
+                                 EntityManager entityManager, PrincipalCache principals) {
         this.repository = repository;
         this.mapper = mapper;
         this.entityManager = entityManager;
+        this.principals = principals;
     }
 
     @Override
@@ -67,6 +70,8 @@ public class UserRepositoryAdapter implements UserRepository {
             UserEntity saved = repository.saveAndFlush(mapper.toEntity(user));
             // Timestamps are owned by PostgreSQL defaults/trigger. Reload after flush.
             entityManager.refresh(saved);
+            // A save can change email, role, status or verification of an existing account.
+            principals.evictAfterCommit(user.getId());
             return mapper.toDomain(saved);
         } catch (DataIntegrityViolationException exception) {
             for (Throwable cause = exception; cause != null; cause = cause.getCause()) {

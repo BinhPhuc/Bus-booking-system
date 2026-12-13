@@ -4,6 +4,7 @@ import com.example.busbooking.business.port.repository.*;
 import com.example.busbooking.domain.enums.RoleName;
 import com.example.busbooking.domain.exception.*;
 import com.example.busbooking.domain.model.User;
+import com.example.busbooking.security.PrincipalCache;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,8 +14,9 @@ import java.util.List;
 public class RoleManagementRepositoryAdapter implements RoleManagementRepository {
     private final JdbcTemplate jdbc;
     private final UserRepository users;
-    public RoleManagementRepositoryAdapter(JdbcTemplate jdbc, UserRepository users) {
-        this.jdbc = jdbc; this.users = users;
+    private final PrincipalCache principals;
+    public RoleManagementRepositoryAdapter(JdbcTemplate jdbc, UserRepository users, PrincipalCache principals) {
+        this.jdbc = jdbc; this.users = users; this.principals = principals;
     }
 
     @Override
@@ -33,6 +35,7 @@ public class RoleManagementRepositoryAdapter implements RoleManagementRepository
             var roleIds = jdbc.queryForList("SELECT id FROM roles WHERE name = ?", Long.class, role.name());
             if (roleIds.isEmpty()) { throw new IllegalStateException("Required managed role is missing"); }
             jdbc.update("UPDATE users SET role_id = ? WHERE id = ?", roleIds.getFirst(), targetId);
+            principals.evictAfterCommit(targetId);
         }
         return users.findById(targetId).orElseThrow(ResourceNotFoundException::new);
     }

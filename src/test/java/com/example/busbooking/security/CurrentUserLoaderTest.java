@@ -11,7 +11,7 @@ import static org.mockito.Mockito.*;
 
 class CurrentUserLoaderTest {
     private final UserRepository users = mock(UserRepository.class);
-    private final CurrentUserLoader loader = new CurrentUserLoader(users);
+    private final CurrentUserLoader loader = new CurrentUserLoader(users, PrincipalCache.disabled());
 
     @Test
     void loadsOnlySafeIdentityAndReadsUpdatedRoleEachTime() {
