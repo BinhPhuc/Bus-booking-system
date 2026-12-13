@@ -1,6 +1,5 @@
 package com.example.busbooking.service;
 
-import com.example.busbooking.cache.LocationListCache;
 import com.example.busbooking.dto.location.request.LocationRequest;
 import com.example.busbooking.dto.location.response.LocationResponse;
 import com.example.busbooking.entity.LocationEntity;
@@ -26,11 +25,10 @@ class LocationServiceTest {
 
     private static final PageRequest PAGE = PageRequest.of(1, 10);
     @Mock LocationRepository locations;
-    @Mock LocationListCache listCache;
     LocationService service;
 
     @BeforeEach void setUp() {
-        service = new LocationService(locations, listCache);
+        service = new LocationService(locations);
     }
 
     @Test void createNormalizesWhitespaceBeforeCheckingAndSaving() {
@@ -46,7 +44,6 @@ class LocationServiceTest {
         assertThat(result).isEqualTo(new LocationResponse(1L, "Bến xe Miền Đông", "TP. Hồ Chí Minh", "292 Đinh Bộ Lĩnh"));
         verify(locations).existsByNameIgnoreCaseAndProvinceIgnoreCaseAndAddressIgnoreCase(
                 "Bến xe Miền Đông", "TP. Hồ Chí Minh", "292 Đinh Bộ Lĩnh");
-        verify(listCache).invalidateAfterCommit();
     }
 
     @Test void createRejectsDuplicate() {
@@ -56,7 +53,6 @@ class LocationServiceTest {
         assertThatThrownBy(() -> service.create(new LocationRequest("A", "B", "C")))
                 .isInstanceOf(DuplicateLocationException.class);
         verify(locations, never()).saveAndFlush(any());
-        verifyNoInteractions(listCache);
     }
 
     @Test void updateExcludesCurrentIdFromDuplicateCheck() {
@@ -69,7 +65,6 @@ class LocationServiceTest {
 
         assertThat(result).isEqualTo(new LocationResponse(7L, "New", "Province", "Address"));
         verify(locations).existsDuplicateExcluding("New", "Province", "Address", 7L);
-        verify(listCache).invalidateAfterCommit();
     }
 
     @Test void updateRejectsMissingLocation() {
@@ -84,7 +79,6 @@ class LocationServiceTest {
         when(locations.search("", PAGE)).thenReturn(Page.empty(PAGE));
         service.search("   ", PAGE);
         verify(locations).search("", PAGE);
-        verifyNoInteractions(listCache);
 
         assertThatThrownBy(() -> service.search("x".repeat(101), PAGE))
                 .isInstanceOf(BusinessException.class);

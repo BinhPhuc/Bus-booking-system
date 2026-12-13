@@ -1,6 +1,5 @@
 package com.example.busbooking.service;
 
-import com.example.busbooking.cache.LocationListCache;
 import com.example.busbooking.dto.location.request.LocationRequest;
 import com.example.busbooking.dto.location.response.LocationResponse;
 import com.example.busbooking.entity.LocationEntity;
@@ -10,34 +9,34 @@ import com.example.busbooking.exception.LocationInUseException;
 import com.example.busbooking.exception.ResourceNotFoundException;
 import com.example.busbooking.repository.LocationRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheConfig;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
+import java.util.List;
 
 @Service
+@CacheConfig(cacheNames = "locations", cacheManager = "locationRedisCacheManager")
 @RequiredArgsConstructor
 public class LocationService {
+    private static final String LIST_KEY = "'list:v1'";
     private final LocationRepository locations;
-    private final LocationListCache listCache;
 
-    public Page<LocationResponse> search(String query, Pageable pageable) {
-        String normalizedQuery = normalizeQuery(query);
-        if (normalizedQuery.isEmpty() && pageable.isUnpaged() && pageable.getSort().isUnsorted()
-                && !TransactionSynchronizationManager.isActualTransactionActive()) {
-            return new PageImpl<>(listCache.get(() -> searchDatabase(normalizedQuery, pageable).getContent()));
-        }
-        return searchDatabase(normalizedQuery, pageable);
+    @Cacheable(key = LIST_KEY, condition = "@cachePolicy.isFullLocationList(#query)", sync = true)
+    public List<LocationResponse> list(String query) {
+        return search(query, Pageable.unpaged()).getContent();
     }
 
-    private Page<LocationResponse> searchDatabase(String query, Pageable pageable) {
-        return locations.search(query, pageable).map(LocationResponse::from);
+    public Page<LocationResponse> search(String query, Pageable pageable) {
+        return locations.search(normalizeQuery(query), pageable).map(LocationResponse::from);
     }
 
     @Transactional
+    @CacheEvict(key = LIST_KEY)
     public LocationResponse create(LocationRequest request) {
         LocationRequest details = normalize(request);
         if (locations.existsByNameIgnoreCaseAndProvinceIgnoreCaseAndAddressIgnoreCase(
@@ -48,6 +47,7 @@ public class LocationService {
     }
 
     @Transactional
+    @CacheEvict(key = LIST_KEY)
     public LocationResponse update(Long locationId, LocationRequest request) {
         if (locationId == null || locationId <= 0) {
             throw new ResourceNotFoundException("Location not found with id: " + locationId);
@@ -63,6 +63,7 @@ public class LocationService {
     }
 
     @Transactional
+    @CacheEvict(key = LIST_KEY)
     public void delete(Long locationId) {
         try {
             if (locationId == null || locationId <= 0 || locations.deleteLocationById(locationId) == 0) {
@@ -71,7 +72,6 @@ public class LocationService {
         } catch (DataIntegrityViolationException error) {
             throw new LocationInUseException();
         }
-        listCache.invalidateAfterCommit();
     }
 
     private LocationResponse save(LocationEntity location) {
@@ -82,7 +82,6 @@ public class LocationService {
             // A concurrent request can insert the same location after the duplicate check.
             throw new DuplicateLocationException();
         }
-        listCache.invalidateAfterCommit();
         return LocationResponse.from(saved);
     }
 

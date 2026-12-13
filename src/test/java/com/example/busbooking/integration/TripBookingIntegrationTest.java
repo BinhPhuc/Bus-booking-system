@@ -3,10 +3,12 @@ package com.example.busbooking.integration;
 import com.example.busbooking.config.BookingConcurrencyProperties;
 import com.example.busbooking.dto.booking.request.BookingRequest;
 import com.example.busbooking.dto.booking.response.BookingResponse;
+import com.example.busbooking.dto.common.PageResponse;
 import com.example.busbooking.dto.trip.response.TripResponse;
 import com.example.busbooking.filter.BookingConcurrencyLimiter;
 import com.example.busbooking.security.JwtService;
 import com.example.busbooking.service.BookingService;
+import com.example.busbooking.service.TripService;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -20,6 +22,7 @@ import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.cache.CacheManager;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -47,11 +50,13 @@ class TripBookingIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired JwtService jwt;
     @Autowired BookingService bookingService;
+    @Autowired TripService tripService;
     @Autowired BookingConcurrencyLimiter limiter;
     @Autowired BookingConcurrencyProperties concurrency;
     @Autowired MeterRegistry metrics;
     @Autowired ObjectMapper json;
     @Autowired StringRedisTemplate redis;
+    @Autowired CacheManager caches;
 
     private final String fixture = "it_" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
     private Long userId;
@@ -182,6 +187,11 @@ class TripBookingIntegrationTest {
             assertThat(redis.getExpire(firstPageKey)).isBetween(30L, 45L);
 
             jdbc.update("UPDATE trips SET available_seats = 1 WHERE id = ?", tripId);
+            var cached = tripService.searchTrips(originId, destinationId, departureDate, PageResponse.request(0, 1));
+            TripResponse trip = cached.content().getFirst();
+            assertThat(trip.availableSeats()).isEqualTo(4);
+            assertThat(trip.departureTime()).isEqualTo(departureDate.atTime(8, 0));
+            assertThat(trip.price()).isEqualByComparingTo("150000.00");
             mvc.perform(search).andExpect(status().isOk())
                     .andExpect(jsonPath("$.content[0].availableSeats").value(4));
             mvc.perform(get("/api/trips")
@@ -208,6 +218,22 @@ class TripBookingIntegrationTest {
                     .andExpect(jsonPath("$.content[0].availableSeats").value(1));
         } finally {
             redis.delete(List.of(firstPageKey, secondPageKey));
+        }
+    }
+
+    @Test
+    @Disabled("Requires ReadThroughCacheWriter.forTrips() to use putIfAbsent instead of the default Redis put")
+    void slowerTripSearchCannotOverwriteAnAlreadyCachedPage() {
+        var cache = caches.getCache("tripSearch");
+        var key = originId + ":" + destinationId + ":" + departureDate + ":0:1";
+        var first = new PageResponse<TripResponse>(List.of(), 0, 1, 0, 0);
+        var late = new PageResponse<TripResponse>(List.of(), 0, 1, 1, 1);
+        try {
+            cache.put(key, first);
+            cache.put(key, late);
+            assertThat(cache.get(key, PageResponse.class)).isEqualTo(first);
+        } finally {
+            cache.evictIfPresent(key);
         }
     }
 
