@@ -11,6 +11,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -101,12 +103,13 @@ class BookingControllerTest {
         var booking2 = mock(BookingHistoryResponse.class);
         when(booking1.id()).thenReturn(101L);
         when(booking2.id()).thenReturn(102L);
-        when(bookingService.history(7L)).thenReturn(List.of(booking1, booking2));
+        var pageable = PageRequest.of(0, 20);
+        when(bookingService.history(7L, pageable)).thenReturn(new PageImpl<>(List.of(booking1, booking2)));
 
-        List<BookingHistoryResponse> result = bookingController.history(authentication("7", "ROLE_USER"));
+        var result = bookingController.history(0, 20, authentication("7", "ROLE_USER"));
 
-        assertEquals(List.of(101L, 102L), result.stream().map(BookingHistoryResponse::id).toList());
-        verify(bookingService).history(7L);
+        assertEquals(List.of(101L, 102L), result.content().stream().map(BookingHistoryResponse::id).toList());
+        verify(bookingService).history(7L, pageable);
     }
 
     @Test

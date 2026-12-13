@@ -27,6 +27,8 @@ import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -168,13 +170,15 @@ class BookingServiceTest {
     @Test
     void history_shouldReturnUserBookings() {
         List<BookingEntity> bookings = List.of(mock(BookingEntity.class), mock(BookingEntity.class));
-        when(bookingRepository.findAllByUserIdOrderByBookedAtDesc(USER_ID)).thenReturn(bookings);
+        var pageable = PageRequest.of(0, 20);
+        when(bookingRepository.findAllByUserIdOrderByBookedAtDescIdDesc(USER_ID, pageable))
+                .thenReturn(new PageImpl<>(bookings));
 
         when(bookings.get(0).getId()).thenReturn(BOOKING_ID);
         when(bookings.get(1).getId()).thenReturn(BOOKING_ID + 1);
         assertEquals(List.of(BOOKING_ID, BOOKING_ID + 1),
-                bookingService.history(USER_ID).stream().map(BookingHistoryResponse::id).toList());
-        verify(bookingRepository).findAllByUserIdOrderByBookedAtDesc(USER_ID);
+                bookingService.history(USER_ID, pageable).map(BookingHistoryResponse::id).getContent());
+        verify(bookingRepository).findAllByUserIdOrderByBookedAtDescIdDesc(USER_ID, pageable);
     }
 
     @Test
