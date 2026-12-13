@@ -9,6 +9,7 @@ import com.example.busbooking.exception.DuplicateOperatorException;
 import com.example.busbooking.exception.DuplicateRouteException;
 import com.example.busbooking.exception.DuplicateVehicleException;
 import com.example.busbooking.exception.ForbiddenOperationException;
+import com.example.busbooking.exception.IdempotencyKeyConflictException;
 import com.example.busbooking.exception.InactiveOperatorException;
 import com.example.busbooking.exception.InsufficientSeatsException;
 import com.example.busbooking.exception.InvalidAuthInputException;
@@ -160,6 +161,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(InsufficientSeatsException.class)
     public ResponseEntity<Object> insufficientSeats(InsufficientSeatsException error, WebRequest request) {
         return reply(request, 409, "INSUFFICIENT_SEATS", error.getMessage(), Map.of(), new HttpHeaders());
+    }
+
+    @ExceptionHandler(IdempotencyKeyConflictException.class)
+    public ResponseEntity<Object> idempotencyKeyConflict(IdempotencyKeyConflictException error, WebRequest request) {
+        return reply(request, 409, "IDEMPOTENCY_KEY_CONFLICT", error.getMessage(), Map.of(), new HttpHeaders());
     }
 
     @ExceptionHandler(BookingCapacityExceededException.class)

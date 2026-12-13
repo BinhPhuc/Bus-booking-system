@@ -21,10 +21,12 @@ public class BookingController {
     private final BookingService bookingService;
 
     @PostMapping("/bookings")
-    public ResponseEntity<BookingResponse> create(@Valid @RequestBody BookingRequest request,
-                                                   Authentication authentication) {
+    public ResponseEntity<BookingResponse> create(
+            @Valid @RequestBody BookingRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            Authentication authentication) {
         Long userId = userId(authentication);
-        return ResponseEntity.status(201).body(bookingService.create(userId, request));
+        return ResponseEntity.status(201).body(bookingService.create(userId, request, idempotencyKey));
     }
 
     @GetMapping("/bookings/{bookingId}")

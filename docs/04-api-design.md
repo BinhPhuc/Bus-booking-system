@@ -157,6 +157,7 @@ Ví dụ tạo Booking:
 POST /api/bookings
 Content-Type: application/json
 Authorization: Bearer <token>
+Idempotency-Key: 3f1c9a52-7b4e-4f0a-9d21-6c8e2b5a1f44
 ```
 
 ```json
@@ -169,6 +170,12 @@ Authorization: Bearer <token>
 ```
 
 Tạo thành công: `201 Created`, response chứa thông tin Booking (mã Booking, chuyến xe, số lượng, giá, trạng thái, thời điểm đặt). Booking đã hủy có trạng thái `CANCELLED`; các Booking hợp lệ mới được tạo có trạng thái `CONFIRMED` theo hợp đồng hiện tại.
+
+**Gửi lại an toàn:** header `Idempotency-Key` không bắt buộc, dài tối đa 100 ký tự và không được trắng. Client tạo một khóa mới (nên dùng UUID) cho mỗi lần đặt vé và giữ nguyên khóa khi gửi lại.
+
+- Gửi lại cùng khóa và cùng nội dung trả `201` với booking đã tạo (theo trạng thái hiện tại), không trừ thêm ghế, kể cả khi chuyến đã hết ghế.
+- Dùng lại khóa cho nội dung khác trả `409 IDEMPOTENCY_KEY_CONFLICT`.
+- Khóa tính riêng theo người dùng. Request thất bại không lưu khóa. Không gửi header thì mỗi request tạo một booking.
 
 [BookingService](../src/main/java/com/example/busbooking/service/BookingService.java) tạo vé trong một giao dịch. Service khóa chuyến bằng `PESSIMISTIC_WRITE`, kiểm tra số ghế, trừ ghế trên entity rồi gọi `flush()` trước khi lưu vé. Lỗi ghi vé sẽ hoàn tác cả thay đổi số ghế. Khi hủy, service khóa vé rồi khóa chuyến, kiểm tra sức chứa, hoàn ghế và đổi trạng thái. Hết ghế trả `409 INSUFFICIENT_SEATS`. Chuyến không ở trạng thái `SCHEDULED` khi đặt, hủy vé lặp hoặc không thể hoàn ghế trả `400 BUSINESS_ERROR`.
 
