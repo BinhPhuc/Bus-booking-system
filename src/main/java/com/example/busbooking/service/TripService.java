@@ -1,6 +1,5 @@
 package com.example.busbooking.service;
 
-import com.example.busbooking.cache.TripSearchCache;
 import com.example.busbooking.dto.common.PageResponse;
 import com.example.busbooking.dto.trip.request.TripRequest;
 import com.example.busbooking.dto.trip.response.TripResponse;
@@ -17,6 +16,7 @@ import com.example.busbooking.repository.RouteRepository;
 import com.example.busbooking.repository.TripRepository;
 import com.example.busbooking.repository.VehicleRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -36,16 +36,17 @@ public class TripService {
     private final RouteRepository routes;
     private final VehicleRepository vehicles;
     private final BookingRepository bookings;
-    private final TripSearchCache searchCache;
     private final Clock clock;
 
+    @Cacheable(cacheNames = "tripSearch",
+            key = "#originId + ':' + #destinationId + ':' + #departureDate + ':' + "
+                    + "#page.pageNumber + ':' + #page.pageSize",
+            unless = "@cachePolicy.hasImminentDeparture(#result)")
     public PageResponse<TripResponse> searchTrips(Long originId, Long destinationId,
                                                   LocalDate departureDate, PageRequest page) {
-        return searchCache.get(originId, destinationId, departureDate, page, () -> {
-            LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), TRIP_TIME_ZONE);
-            return PageResponse.from(trips.search(originId, destinationId, startOfDay(departureDate),
-                    startOfNextDay(departureDate), now, page).map(TripResponse::from));
-        });
+        LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), TRIP_TIME_ZONE);
+        return PageResponse.from(trips.search(originId, destinationId, startOfDay(departureDate),
+                startOfNextDay(departureDate), now, page).map(TripResponse::from));
     }
 
     @Transactional(readOnly = true)

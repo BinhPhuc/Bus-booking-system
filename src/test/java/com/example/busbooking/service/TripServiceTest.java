@@ -1,7 +1,5 @@
 package com.example.busbooking.service;
 
-import com.example.busbooking.cache.TripSearchCache;
-import com.example.busbooking.dto.common.PageResponse;
 import com.example.busbooking.dto.trip.response.TripResponse;
 import com.example.busbooking.entity.LocationEntity;
 import com.example.busbooking.entity.OperatorEntity;
@@ -30,7 +28,6 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -42,9 +39,8 @@ class TripServiceTest {
     private static final PageRequest PAGE = PageRequest.of(1, 10);
 
     private final TripRepository trips = mock(TripRepository.class);
-    private final TripSearchCache cache = mock(TripSearchCache.class);
     private final TripService service = new TripService(trips, mock(RouteRepository.class),
-            mock(VehicleRepository.class), mock(BookingRepository.class), cache, CLOCK);
+            mock(VehicleRepository.class), mock(BookingRepository.class), CLOCK);
 
     private TripEntity trip() {
         var route = new RouteEntity(new LocationEntity("Origin", "A", "Address"),
@@ -58,16 +54,8 @@ class TripServiceTest {
         return trip;
     }
 
-    private void cacheMiss() {
-        when(cache.get(any(), any(), any(), eq(PAGE), any())).thenAnswer(call -> {
-            Supplier<PageResponse<TripResponse>> load = call.getArgument(4);
-            return load.get();
-        });
-    }
-
     @Test
     void searchMapsTripDetailsAndPageTotals() {
-        cacheMiss();
         when(trips.search(1L, 2L, DATE.atStartOfDay(), DATE.plusDays(1).atStartOfDay(), NOW, PAGE))
                 .thenReturn(new PageImpl<>(List.of(trip()), PAGE, 11));
 
@@ -85,7 +73,6 @@ class TripServiceTest {
 
     @Test
     void searchUsesVietnamTimeAndHalfOpenWholeDayRange() {
-        cacheMiss();
         when(trips.search(1L, 2L, DATE.atStartOfDay(), DATE.plusDays(1).atStartOfDay(), NOW, PAGE))
                 .thenReturn(Page.empty(PAGE));
         assertThat(service.searchTrips(1L, 2L, DATE, PAGE).content()).isEmpty();
@@ -94,7 +81,6 @@ class TripServiceTest {
 
     @Test
     void searchWithoutDatePassesBothBoundsAsNull() {
-        cacheMiss();
         when(trips.search(null, 2L, null, null, NOW, PAGE)).thenReturn(Page.empty(PAGE));
         assertThat(service.searchTrips(null, 2L, null, PAGE).content()).isEmpty();
         verify(trips).search(null, 2L, null, null, NOW, PAGE);
@@ -102,26 +88,16 @@ class TripServiceTest {
 
     @Test
     void searchAllowsAllFiltersToBeOmitted() {
-        cacheMiss();
         when(trips.search(null, null, null, null, NOW, PAGE)).thenReturn(Page.empty(PAGE));
         assertThat(service.searchTrips(null, null, null, PAGE).content()).isEmpty();
         verify(trips).search(null, null, null, null, NOW, PAGE);
     }
 
     @Test
-    void cachedPageSkipsDatabaseLookup() {
-        var cached = new PageResponse<TripResponse>(List.of(), 1, 10, 0, 0);
-        when(cache.get(eq(1L), eq(2L), eq(DATE), eq(PAGE), any())).thenReturn(cached);
-        assertThat(service.searchTrips(1L, 2L, DATE, PAGE)).isSameAs(cached);
-        verifyNoInteractions(trips);
-    }
-
-    @Test
-    void getTripByIdLoadsDetailsWithoutSearchCache() {
+    void getTripByIdLoadsDetails() {
         var trip = trip();
         when(trips.findDetailedById(10L)).thenReturn(Optional.of(trip));
         assertThat(service.getTripById(10L)).isEqualTo(TripResponse.from(trip));
-        verifyNoInteractions(cache);
     }
 
     @Test

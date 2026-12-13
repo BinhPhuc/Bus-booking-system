@@ -4,7 +4,6 @@ import com.example.busbooking.dto.location.response.LocationResponse;
 import com.example.busbooking.service.LocationService;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Pageable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -20,6 +19,6 @@ public class LocationController {
     @GetMapping
     @Operation(summary = "List locations for trip search")
     public List<LocationResponse> list(@RequestParam(required = false) String q) {
-        return service.search(q, Pageable.unpaged()).getContent();
+        return service.list(q);
     }
 }

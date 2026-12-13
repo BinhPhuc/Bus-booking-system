@@ -1,15 +1,15 @@
 package com.example.busbooking.integration;
 
-import com.example.busbooking.cache.LocationListCache;
 import com.example.busbooking.dto.location.request.LocationRequest;
 import com.example.busbooking.dto.location.response.LocationResponse;
 import com.example.busbooking.security.JwtService;
 import com.example.busbooking.service.LocationService;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.data.domain.Pageable;
+import org.springframework.cache.CacheManager;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -20,6 +20,7 @@ import java.util.UUID;
 import java.util.concurrent.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
@@ -36,7 +37,7 @@ class LocationManagementIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired JwtService jwt;
     @Autowired StringRedisTemplate redis;
-    @Autowired LocationListCache listCache;
+    @Autowired @Qualifier("locationRedisCacheManager") CacheManager caches;
     @Autowired LocationService locations;
     @Autowired TransactionTemplate transactions;
     String suffix;
@@ -146,6 +147,7 @@ class LocationManagementIntegrationTest {
             mvc.perform(get("/api/locations"))
                     .andExpect(jsonPath("$[*].name", hasItem(created)))
                     .andExpect(jsonPath("$[*].name", hasItem(directInsert)));
+            assertThat(locations.list(null)).extracting(LocationResponse::name).contains(created, directInsert);
 
             mvc.perform(put(locationUrl).header("Authorization", token(admin))
                             .contentType(APPLICATION_JSON).content(body(updated, "Province", "Address")))
@@ -167,38 +169,57 @@ class LocationManagementIntegrationTest {
         }
     }
 
-    @Test void transactionReadsItsOwnWritesAndRollbackPreservesCachedList() {
-        redis.delete(LOCATION_LIST_KEY);
+    @Test void unreadableCacheFallsBackToDatabaseWithoutEvictingTheKey() {
+        var name = "Refresh " + suffix;
+        insertLocation(name);
+        var marker = "invalidated:" + UUID.randomUUID();
+        redis.opsForValue().set(LOCATION_LIST_KEY, marker);
         try {
-            locations.search("", Pageable.unpaged());
-            String cached = redis.opsForValue().get(LOCATION_LIST_KEY);
-            assertThat(cached).isNotNull();
-
-            transactions.executeWithoutResult(transaction -> {
-                LocationResponse created = locations.create(new LocationRequest("Pending " + suffix, "Province", "Address"));
-                assertThat(locations.search("", Pageable.unpaged()).getContent()).contains(created);
-                assertThat(redis.opsForValue().get(LOCATION_LIST_KEY)).isEqualTo(cached);
-                transaction.setRollbackOnly();
-            });
-
-            assertThat(redis.opsForValue().get(LOCATION_LIST_KEY)).isEqualTo(cached);
-            assertThat(locations.search(suffix, Pageable.unpaged()).getContent()).isEmpty();
+            assertThat(locations.list(null)).extracting(LocationResponse::name).contains(name);
+            assertThat(redis.opsForValue().get(LOCATION_LIST_KEY)).isEqualTo(marker);
         } finally {
             redis.delete(LOCATION_LIST_KEY);
         }
     }
 
-    @Test void invalidationPreventsAnOlderReadFromRestoringTheCache() {
-        List<LocationResponse> stale = List.of(new LocationResponse(1L, "Stale", "Province", "Address"));
-        List<LocationResponse> current = List.of(new LocationResponse(2L, "Current", "Province", "Address"));
+    @Test void transactionReadsItsOwnWritesAndRollbackPreservesCachedList() {
         redis.delete(LOCATION_LIST_KEY);
         try {
-            assertThat(listCache.get(() -> {
-                listCache.invalidateAfterCommit();
+            locations.list("");
+            String cached = redis.opsForValue().get(LOCATION_LIST_KEY);
+            assertThat(cached).isNotNull();
+
+            transactions.executeWithoutResult(transaction -> {
+                LocationResponse created = locations.create(new LocationRequest("Pending " + suffix, "Province", "Address"));
+                assertThat(locations.list("")).contains(created);
+                assertThat(redis.opsForValue().get(LOCATION_LIST_KEY)).isEqualTo(cached);
+                transaction.setRollbackOnly();
+            });
+
+            assertThat(redis.opsForValue().get(LOCATION_LIST_KEY)).isEqualTo(cached);
+            assertThat(locations.list(suffix)).isEmpty();
+        } finally {
+            redis.delete(LOCATION_LIST_KEY);
+        }
+    }
+
+    @Test void invalidationPreventsAnOlderReadFromRestoringTheCache() throws Exception {
+        var cache = caches.getCache("locations");
+        var stale = List.of(new LocationResponse(1L, "Stale", "Province", "Address"));
+        var request = new LocationRequest("Current " + suffix, "Province", "Address");
+        var loading = new CountDownLatch(1);
+        redis.delete(LOCATION_LIST_KEY);
+        try (var pool = Executors.newSingleThreadExecutor()) {
+            // Hold a cache miss open until the other request has committed its database change.
+            var reader = pool.submit(() -> cache.get("list:v1", () -> {
+                loading.countDown();
+                await().atMost(5, TimeUnit.SECONDS).until(() -> !locations.list(suffix).isEmpty());
                 return stale;
-            })).isEqualTo(stale);
-            assertThat(listCache.get(() -> current)).isEqualTo(current);
-            assertThat(listCache.get(() -> stale)).isEqualTo(current);
+            }));
+            assertThat(loading.await(5, TimeUnit.SECONDS)).isTrue();
+            var created = locations.create(request);
+            assertThat(reader.get(5, TimeUnit.SECONDS)).isEqualTo(stale);
+            assertThat(locations.list("")).contains(created).doesNotContainAnyElementsOf(stale);
         } finally {
             redis.delete(LOCATION_LIST_KEY);
         }
