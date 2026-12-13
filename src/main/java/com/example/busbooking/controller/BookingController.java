@@ -3,6 +3,7 @@ package com.example.busbooking.controller;
 import com.example.busbooking.dto.booking.request.BookingRequest;
 import com.example.busbooking.dto.booking.response.BookingHistoryResponse;
 import com.example.busbooking.dto.booking.response.BookingResponse;
+import com.example.busbooking.dto.common.PageResponse;
 import com.example.busbooking.exception.ForbiddenOperationException;
 import com.example.busbooking.service.BookingService;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -11,7 +12,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
-import java.util.List;
 
 @RestController
 @RequestMapping("/api")
@@ -42,8 +42,12 @@ public class BookingController {
     }
 
     @GetMapping("/users/me/bookings")
-    public List<BookingHistoryResponse> history(Authentication authentication) {
-        return bookingService.history(userId(authentication));
+    public PageResponse<BookingHistoryResponse> history(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int limit,
+            Authentication authentication) {
+        return PageResponse.from(bookingService.history(userId(authentication),
+                PageResponse.request(page, limit)));
     }
 
     private Long userId(Authentication authentication) {
