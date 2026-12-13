@@ -11,10 +11,11 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @EnableConfigurationProperties(BookingConcurrencyProperties.class)
 @RequiredArgsConstructor
 public class BookingConcurrencyConfig implements WebMvcConfigurer {
-    private final BookingConcurrencyLimiter limiter;
+    private final BookingConcurrencyLimiter bookingConcurrencyLimiter;
 
     @Override
-    public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(limiter).addPathPatterns("/api/bookings", "/api/bookings/*");
+    public void addInterceptors(InterceptorRegistry interceptorRegistry) {
+        interceptorRegistry.addInterceptor(bookingConcurrencyLimiter)
+                .addPathPatterns("/api/bookings", "/api/bookings/*");
     }
 }

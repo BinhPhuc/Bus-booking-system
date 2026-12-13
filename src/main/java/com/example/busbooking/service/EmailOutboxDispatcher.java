@@ -15,23 +15,24 @@ import java.util.Optional;
 public class EmailOutboxDispatcher {
     private static final Duration MAX_RETRY_DELAY = Duration.ofMinutes(10);
 
-    private final EmailOutboxRepository outbox;
-    private final HmacVerificationCodeProvider codes;
-    private final SmtpEmailVerificationSender sender;
+    private final EmailOutboxRepository emailOutboxRepository;
+    private final HmacVerificationCodeProvider hmacVerificationCodeProvider;
+    private final SmtpEmailVerificationSender smtpEmailVerificationSender;
     private final Clock clock;
     private final int batchSize;
     private final int maxAttempts;
     private final Duration retryBaseDelay;
 
-    public EmailOutboxDispatcher(EmailOutboxRepository outbox, HmacVerificationCodeProvider codes,
-                                 SmtpEmailVerificationSender sender, Clock clock,
+    public EmailOutboxDispatcher(EmailOutboxRepository emailOutboxRepository,
+                                 HmacVerificationCodeProvider hmacVerificationCodeProvider,
+                                 SmtpEmailVerificationSender smtpEmailVerificationSender, Clock clock,
                                  int batchSize, int maxAttempts, Duration retryBaseDelay) {
         if (batchSize < 1 || maxAttempts < 1 || retryBaseDelay.isNegative() || retryBaseDelay.isZero()) {
             throw new IllegalArgumentException("Email outbox settings must be positive");
         }
-        this.outbox = outbox;
-        this.codes = codes;
-        this.sender = sender;
+        this.emailOutboxRepository = emailOutboxRepository;
+        this.hmacVerificationCodeProvider = hmacVerificationCodeProvider;
+        this.smtpEmailVerificationSender = smtpEmailVerificationSender;
         this.clock = clock;
         this.batchSize = batchSize;
         this.maxAttempts = maxAttempts;
@@ -39,28 +40,30 @@ public class EmailOutboxDispatcher {
     }
 
     public Result dispatchDue() {
-        int abandoned = outbox.discardExhausted(clock.instant(), maxAttempts);
+        int abandoned = emailOutboxRepository.discardExhausted(clock.instant(), maxAttempts);
         int sent = 0;
         while (sent < batchSize) {
-            Optional<EmailOutboxRepository.Claim> next = outbox.claimNext(clock.instant(), maxAttempts, this::retryDelay);
+            Optional<EmailOutboxRepository.Claim> next = emailOutboxRepository.claimNext(
+                    clock.instant(), maxAttempts, this::retryDelay);
             if (next.isEmpty()) { break; }
             EmailOutboxRepository.Claim claim = next.get();
             // The code exists only in memory here: the database gets its digest, the mail gets the code.
-            String code = codes.generate();
+            String code = hmacVerificationCodeProvider.generate();
             Instant expiresAt = clock.instant().plus(EmailVerificationService.CODE_TTL);
-            Optional<String> email = outbox.issueCode(claim.userId(), address -> codes.digest(address, code), expiresAt);
+            Optional<String> email = emailOutboxRepository.issueCode(claim.userId(),
+                    address -> hmacVerificationCodeProvider.digest(address, code), expiresAt);
             if (email.isEmpty()) {
                 // Account verified, deactivated or removed since the request was queued.
-                outbox.complete(claim);
+                emailOutboxRepository.complete(claim);
                 continue;
             }
             try {
-                sender.send(email.get(), code, expiresAt);
+                smtpEmailVerificationSender.send(email.get(), code, expiresAt);
             } catch (RuntimeException failure) {
                 // Mail server unavailable: stop this run. The request stays queued for its retry time.
                 return new Result(sent, 1, abandoned);
             }
-            outbox.complete(claim);
+            emailOutboxRepository.complete(claim);
             sent++;
         }
         return new Result(sent, 0, abandoned);

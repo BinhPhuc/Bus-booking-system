@@ -13,25 +13,27 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class UserService {
-    private final UserRepository users;
+    private final UserRepository userRepository;
 
     public UserResponse getProfile(Long userId) {
         if (userId == null || userId <= 0) { throw new InvalidCredentialsException(); }
-        var user = users.findById(userId).orElseThrow(InvalidCredentialsException::new);
-        if (user.getStatus() != UserStatus.ACTIVE || !user.isEmailVerified()
-                || user.getRole() == null || user.getRole().getName() == null) {
+        var userEntity = userRepository.findById(userId).orElseThrow(InvalidCredentialsException::new);
+        if (userEntity.getStatus() != UserStatus.ACTIVE || !userEntity.isEmailVerified()
+                || userEntity.getRole() == null || userEntity.getRole().getName() == null) {
             throw new InvalidCredentialsException();
         }
-        return UserResponse.from(user);
+        return UserResponse.from(userEntity);
     }
 
     @Transactional
-    public UserResponse updateProfile(Long userId, UpdateProfileRequest request) {
-        if (request == null) { throw new InvalidAuthInputException("request", "Profile data is required"); }
-        String name = AuthInputPolicy.fullName(request.fullName());
-        String phone = AuthInputPolicy.phone(request.phone());
+    public UserResponse updateProfile(Long userId, UpdateProfileRequest updateProfileRequest) {
+        if (updateProfileRequest == null) {
+            throw new InvalidAuthInputException("request", "Profile data is required");
+        }
+        String name = AuthInputPolicy.fullName(updateProfileRequest.fullName());
+        String phone = AuthInputPolicy.phone(updateProfileRequest.phone());
         if (userId == null || userId <= 0
-                || users.updateProfile(userId, name, phone, UserStatus.ACTIVE) != 1) {
+                || userRepository.updateProfile(userId, name, phone, UserStatus.ACTIVE) != 1) {
             throw new InvalidCredentialsException();
         }
         return getProfile(userId);

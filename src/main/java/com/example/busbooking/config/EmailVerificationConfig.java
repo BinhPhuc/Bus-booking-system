@@ -23,18 +23,21 @@ public class EmailVerificationConfig {
     }
 
     @Bean
-    public SmtpEmailVerificationSender emailVerificationSender(JavaMailSender sender,
+    public SmtpEmailVerificationSender emailVerificationSender(JavaMailSender javaMailSender,
                                                                @Value("${auth.mail-from}") String from) {
-        return new SmtpEmailVerificationSender(sender, from);
+        return new SmtpEmailVerificationSender(javaMailSender, from);
     }
 
     @Bean
-    public EmailOutboxDispatcher emailOutboxDispatcher(EmailOutboxRepository outbox, HmacVerificationCodeProvider codes,
-            SmtpEmailVerificationSender sender, Clock clock,
+    public EmailOutboxDispatcher emailOutboxDispatcher(
+            EmailOutboxRepository emailOutboxRepository,
+            HmacVerificationCodeProvider hmacVerificationCodeProvider,
+            SmtpEmailVerificationSender smtpEmailVerificationSender, Clock clock,
             @Value("${email.outbox.batch-size}") int batchSize,
             @Value("${email.outbox.max-attempts}") int maxAttempts,
             @Value("${email.outbox.retry-base-delay}") Duration retryBaseDelay) {
-        return new EmailOutboxDispatcher(outbox, codes, sender, clock, batchSize, maxAttempts, retryBaseDelay);
+        return new EmailOutboxDispatcher(emailOutboxRepository, hmacVerificationCodeProvider,
+                smtpEmailVerificationSender, clock, batchSize, maxAttempts, retryBaseDelay);
     }
 
     // Tests switch the worker off and call the dispatcher themselves.
@@ -43,8 +46,8 @@ public class EmailVerificationConfig {
     @ConditionalOnProperty(name = "email.outbox.worker-enabled", havingValue = "true", matchIfMissing = true)
     static class WorkerConfig {
         @Bean
-        EmailOutboxWorker emailOutboxWorker(EmailOutboxDispatcher dispatcher, MeterRegistry meterRegistry) {
-            return new EmailOutboxWorker(dispatcher, meterRegistry);
+        EmailOutboxWorker emailOutboxWorker(EmailOutboxDispatcher emailOutboxDispatcher, MeterRegistry meterRegistry) {
+            return new EmailOutboxWorker(emailOutboxDispatcher, meterRegistry);
         }
     }
 }

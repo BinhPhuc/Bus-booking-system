@@ -17,28 +17,28 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class RoleManagementService {
-    private final UserRepository users;
-    private final RoleManagementRepository roles;
+    private final UserRepository userRepository;
+    private final RoleManagementRepository roleManagementRepository;
 
     @Transactional
     @CacheEvict(cacheNames = "principals", cacheManager = "principalRedisCacheManager", key = "#targetId")
     public UserResponse changeRole(Long actorId, Long targetId, RoleName role) {
         if (actorId == null || actorId <= 0) { throw new InvalidCredentialsException(); }
-        var actor = roles.lockAccount(actorId).orElseThrow(InvalidCredentialsException::new);
+        var actor = roleManagementRepository.lockAccount(actorId).orElseThrow(InvalidCredentialsException::new);
         if (!actor.active() || !actor.verified()) { throw new InvalidCredentialsException(); }
         if (actor.role() != RoleName.SUPER_ADMIN) { throw new ForbiddenOperationException(); }
         if (targetId == null || targetId <= 0) { throw new InvalidAuthInputException("userId", "A positive user ID is required"); }
         if (role != RoleName.USER && role != RoleName.ADMIN) {
             throw new InvalidAuthInputException("role", "Only USER or ADMIN can be assigned");
         }
-        var target = roles.lockAccount(targetId).orElseThrow(ResourceNotFoundException::new);
+        var target = roleManagementRepository.lockAccount(targetId).orElseThrow(ResourceNotFoundException::new);
         if (target.role() == RoleName.SUPER_ADMIN) { throw new ForbiddenOperationException(); }
         if (role == RoleName.ADMIN && (!target.active() || !target.verified())) {
             throw new AccountNotEligibleException();
         }
-        if (target.role() != role && roles.updateRole(targetId, role) != 1) {
+        if (target.role() != role && roleManagementRepository.updateRole(targetId, role) != 1) {
             throw new IllegalStateException("Required managed role is missing");
         }
-        return users.findById(targetId).map(UserResponse::from).orElseThrow(ResourceNotFoundException::new);
+        return userRepository.findById(targetId).map(UserResponse::from).orElseThrow(ResourceNotFoundException::new);
     }
 }

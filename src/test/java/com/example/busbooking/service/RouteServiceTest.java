@@ -31,14 +31,14 @@ import static org.mockito.Mockito.*;
 class RouteServiceTest {
 
     private static final PageRequest PAGE = PageRequest.of(1, 10);
-    @Mock RouteRepository routes;
-    @Mock LocationRepository locations;
-    RouteService service;
+    @Mock RouteRepository routeRepository;
+    @Mock LocationRepository locationRepository;
+    RouteService routeService;
     LocationResponse origin = new LocationResponse(1L, "Origin", "Province A", "Address A");
     LocationResponse destination = new LocationResponse(2L, "Destination", "Province B", "Address B");
 
     @BeforeEach void setUp() {
-        service = new RouteService(routes, locations);
+        routeService = new RouteService(routeRepository, locationRepository);
     }
 
     RouteRequest request(Long originId, Long destinationId, Integer duration, RouteStatus status) {
@@ -50,14 +50,14 @@ class RouteServiceTest {
         givenLocation(destination);
     }
 
-    private LocationEntity entity(LocationResponse location) {
-        LocationEntity entity = new LocationEntity(location.name(), location.province(), location.address());
-        ReflectionTestUtils.setField(entity, "id", location.id());
-        return entity;
+    private LocationEntity entity(LocationResponse locationResponse) {
+        LocationEntity locationEntity = new LocationEntity(locationResponse.name(), locationResponse.province(), locationResponse.address());
+        ReflectionTestUtils.setField(locationEntity, "id", locationResponse.id());
+        return locationEntity;
     }
 
-    private void givenLocation(LocationResponse location) {
-        when(locations.findById(location.id())).thenReturn(Optional.of(entity(location)));
+    private void givenLocation(LocationResponse locationResponse) {
+        when(locationRepository.findById(locationResponse.id())).thenReturn(Optional.of(entity(locationResponse)));
     }
 
     RouteEntity current(RouteStatus status) {
@@ -66,84 +66,84 @@ class RouteServiceTest {
 
     @Test void createDefaultsToActiveAndPersistsCompleteRoute() {
         locationsExist();
-        when(routes.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
-        RouteResponse created = service.create(request(1L, 2L, 90, null));
+        when(routeRepository.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
+        RouteResponse created = routeService.create(request(1L, 2L, 90, null));
         assertThat(created.status()).isEqualTo(RouteStatus.ACTIVE);
         assertThat(created.estimatedDurationMinutes()).isEqualTo(90);
         assertThat(created.origin()).isEqualTo(origin);
-        verify(routes).existsByOriginIdAndDestinationId(1L, 2L);
+        verify(routeRepository).existsByOriginIdAndDestinationId(1L, 2L);
     }
 
     @Test void createRejectsDuplicateAndAllowsReverseDirection() {
         locationsExist();
-        when(routes.existsByOriginIdAndDestinationId(1L, 2L)).thenReturn(true);
-        assertThatThrownBy(() -> service.create(request(1L, 2L, 90, null)))
+        when(routeRepository.existsByOriginIdAndDestinationId(1L, 2L)).thenReturn(true);
+        assertThatThrownBy(() -> routeService.create(request(1L, 2L, 90, null)))
                 .isInstanceOf(DuplicateRouteException.class);
-        verify(routes, never()).saveAndFlush(any());
+        verify(routeRepository, never()).saveAndFlush(any());
     }
 
     @Test void rejectsSameEndpointInvalidDurationAndMissingLocation() {
-        assertThatThrownBy(() -> service.create(request(1L, 1L, 90, null)))
+        assertThatThrownBy(() -> routeService.create(request(1L, 1L, 90, null)))
                 .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> service.create(request(1L, 2L, 0, null)))
+        assertThatThrownBy(() -> routeService.create(request(1L, 2L, 0, null)))
                 .isInstanceOf(BusinessException.class);
         givenLocation(origin);
-        assertThatThrownBy(() -> service.create(request(1L, 2L, 90, null)))
+        assertThatThrownBy(() -> routeService.create(request(1L, 2L, 90, null)))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test void updateAllowsDurationAndStatusWhenEndpointsStayTheSame() {
         locationsExist();
-        when(routes.findByIdForUpdate(7L)).thenReturn(Optional.of(current(RouteStatus.INACTIVE)));
-        when(routes.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
-        RouteResponse updated = service.update(7L, request(1L, 2L, 180, RouteStatus.ACTIVE));
+        when(routeRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(current(RouteStatus.INACTIVE)));
+        when(routeRepository.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
+        RouteResponse updated = routeService.update(7L, request(1L, 2L, 180, RouteStatus.ACTIVE));
         assertThat(updated.estimatedDurationMinutes()).isEqualTo(180);
         assertThat(updated.status()).isEqualTo(RouteStatus.ACTIVE);
-        verify(routes, never()).hasAnyTrips(7L);
+        verify(routeRepository, never()).hasAnyTrips(7L);
     }
 
     @Test void endpointChangeIsBlockedAfterAnyTrip() {
         LocationResponse replacement = new LocationResponse(3L, "Other", "Province", "Address");
-        when(routes.findByIdForUpdate(7L)).thenReturn(Optional.of(current(RouteStatus.ACTIVE)));
+        when(routeRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(current(RouteStatus.ACTIVE)));
         givenLocation(replacement);
         givenLocation(destination);
-        when(routes.hasAnyTrips(7L)).thenReturn(true);
-        assertThatThrownBy(() -> service.update(7L, request(3L, 2L, 120, RouteStatus.ACTIVE)))
+        when(routeRepository.hasAnyTrips(7L)).thenReturn(true);
+        assertThatThrownBy(() -> routeService.update(7L, request(3L, 2L, 120, RouteStatus.ACTIVE)))
                 .isInstanceOf(RouteEndpointsLockedException.class);
-        verify(routes, never()).saveAndFlush(any());
+        verify(routeRepository, never()).saveAndFlush(any());
     }
 
     @Test void endpointChangeIsAllowedBeforeFirstTrip() {
         LocationResponse replacement = new LocationResponse(3L, "Other", "Province", "Address");
-        when(routes.findByIdForUpdate(7L)).thenReturn(Optional.of(current(RouteStatus.ACTIVE)));
+        when(routeRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(current(RouteStatus.ACTIVE)));
         givenLocation(replacement);
         givenLocation(destination);
-        when(routes.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
-        assertThat(service.update(7L, request(3L, 2L, 120, RouteStatus.ACTIVE)).origin()).isEqualTo(replacement);
-        verify(routes).hasAnyTrips(7L);
+        when(routeRepository.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
+        assertThat(routeService.update(7L, request(3L, 2L, 120, RouteStatus.ACTIVE)).origin()).isEqualTo(replacement);
+        verify(routeRepository).hasAnyTrips(7L);
     }
 
     @Test void deactivationIsBlockedOnlyByOperationalTrips() {
         locationsExist();
-        when(routes.findByIdForUpdate(7L)).thenReturn(Optional.of(current(RouteStatus.ACTIVE)));
-        when(routes.hasOperationalTrips(7L)).thenReturn(true);
-        assertThatThrownBy(() -> service.update(7L, request(1L, 2L, 120, RouteStatus.INACTIVE)))
+        when(routeRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(current(RouteStatus.ACTIVE)));
+        when(routeRepository.hasOperationalTrips(7L)).thenReturn(true);
+        assertThatThrownBy(() -> routeService.update(7L, request(1L, 2L, 120, RouteStatus.INACTIVE)))
                 .isInstanceOf(RouteInUseException.class);
-        verify(routes, never()).saveAndFlush(any());
+        verify(routeRepository, never()).saveAndFlush(any());
     }
 
     @Test void deactivationWithHistoricalTripsIsAllowed() {
         locationsExist();
-        when(routes.findByIdForUpdate(7L)).thenReturn(Optional.of(current(RouteStatus.ACTIVE)));
-        when(routes.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
-        assertThat(service.update(7L, request(1L, 2L, 120, RouteStatus.INACTIVE)).status())
+        when(routeRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(current(RouteStatus.ACTIVE)));
+        when(routeRepository.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
+        assertThat(routeService.update(7L, request(1L, 2L, 120, RouteStatus.INACTIVE)).status())
                 .isEqualTo(RouteStatus.INACTIVE);
     }
 
     @Test void searchValidatesIdsAndDelegatesFilters() {
-        when(routes.search(1L, 2L, RouteStatus.ACTIVE, PAGE)).thenReturn(Page.empty(PAGE));
-        service.search(1L, 2L, RouteStatus.ACTIVE, PAGE);
-        verify(routes).search(1L, 2L, RouteStatus.ACTIVE, PAGE);
-        assertThatThrownBy(() -> service.search(0L, null, null, PAGE)).isInstanceOf(BusinessException.class);
+        when(routeRepository.search(1L, 2L, RouteStatus.ACTIVE, PAGE)).thenReturn(Page.empty(PAGE));
+        routeService.search(1L, 2L, RouteStatus.ACTIVE, PAGE);
+        verify(routeRepository).search(1L, 2L, RouteStatus.ACTIVE, PAGE);
+        assertThatThrownBy(() -> routeService.search(0L, null, null, PAGE)).isInstanceOf(BusinessException.class);
     }
 }

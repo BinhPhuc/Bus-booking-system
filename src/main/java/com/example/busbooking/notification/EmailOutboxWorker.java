@@ -11,13 +11,13 @@ import org.springframework.scheduling.annotation.Scheduled;
 public class EmailOutboxWorker {
     private static final Logger log = LoggerFactory.getLogger(EmailOutboxWorker.class);
 
-    private final EmailOutboxDispatcher dispatcher;
+    private final EmailOutboxDispatcher emailOutboxDispatcher;
     private final Counter sent;
     private final Counter failed;
     private final Counter abandoned;
 
-    public EmailOutboxWorker(EmailOutboxDispatcher dispatcher, MeterRegistry meterRegistry) {
-        this.dispatcher = dispatcher;
+    public EmailOutboxWorker(EmailOutboxDispatcher emailOutboxDispatcher, MeterRegistry meterRegistry) {
+        this.emailOutboxDispatcher = emailOutboxDispatcher;
         this.sent = counter(meterRegistry, "sent", "Verification mails sent");
         this.failed = counter(meterRegistry, "failed", "Send attempts that failed and will be retried");
         this.abandoned = counter(meterRegistry, "abandoned", "Verification mails dropped after the last attempt");
@@ -31,7 +31,7 @@ public class EmailOutboxWorker {
     // fixedDelay: the next run starts only after this one ends, so runs never overlap.
     @Scheduled(fixedDelayString = "${email.outbox.poll-interval-ms}")
     public void run() {
-        EmailOutboxDispatcher.Result result = dispatcher.dispatchDue();
+        EmailOutboxDispatcher.Result result = emailOutboxDispatcher.dispatchDue();
         sent.increment(result.sent());
         failed.increment(result.failed());
         abandoned.increment(result.abandoned());

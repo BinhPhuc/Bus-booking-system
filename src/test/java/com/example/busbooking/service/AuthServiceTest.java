@@ -23,24 +23,24 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class AuthServiceTest {
-    private final UserRepository users = mock(UserRepository.class);
-    private final RoleRepository roles = mock(RoleRepository.class);
-    private final BCryptPasswordHasher passwords = mock(BCryptPasswordHasher.class);
-    private final JwtService tokens = mock(JwtService.class);
-    private final EmailVerificationService verification = mock(EmailVerificationService.class);
-    private AuthService auth;
-    private final RoleEntity role = new RoleEntity(1L, RoleName.USER);
+    private final UserRepository userRepository = mock(UserRepository.class);
+    private final RoleRepository roleRepository = mock(RoleRepository.class);
+    private final BCryptPasswordHasher bCryptPasswordHasher = mock(BCryptPasswordHasher.class);
+    private final JwtService jwtService = mock(JwtService.class);
+    private final EmailVerificationService emailVerificationService = mock(EmailVerificationService.class);
+    private AuthService authService;
+    private final RoleEntity roleEntity = new RoleEntity(1L, RoleName.USER);
 
     @BeforeEach
     void setUp() {
-        when(passwords.hash(anyString())).thenReturn("hash-fixture");
-        auth = new AuthService(users, roles, passwords, tokens, verification);
-        when(roles.findByName(RoleName.USER)).thenReturn(Optional.of(role));
+        when(bCryptPasswordHasher.hash(anyString())).thenReturn("hash-fixture");
+        authService = new AuthService(userRepository, roleRepository, bCryptPasswordHasher, jwtService, emailVerificationService);
+        when(roleRepository.findByName(RoleName.USER)).thenReturn(Optional.of(roleEntity));
     }
 
     @Test
     void registersUserWithNormalizedContactAndUnverifiedEmail() {
-        when(verification.register(any())).thenAnswer(invocation -> {
+        when(emailVerificationService.register(any())).thenAnswer(invocation -> {
             UserEntity pending = invocation.getArgument(0);
             assertThat(pending.getEmail()).isEqualTo("hoang@example.com");
             assertThat(pending.getFullName()).isEqualTo("Nguyễn Văn Huy Hoàng");
@@ -51,27 +51,27 @@ class AuthServiceTest {
             assertThat(pending.getPasswordHash()).isEqualTo("hash-fixture");
             return pending;
         });
-        var result = auth.register(new RegisterRequest(" Nguyễn Văn Huy Hoàng ",
+        var userResponse = authService.register(new RegisterRequest(" Nguyễn Văn Huy Hoàng ",
                 " Hoang@Example.COM ", " Password!123 ", "+84901234567"));
-        assertThat(result.emailVerified()).isFalse();
-        assertThat(result.toString()).doesNotContain("hash-fixture", "Password!123");
-        verify(passwords).hash(" Password!123 ");
-        verifyNoInteractions(tokens);
+        assertThat(userResponse.emailVerified()).isFalse();
+        assertThat(userResponse.toString()).doesNotContain("hash-fixture", "Password!123");
+        verify(bCryptPasswordHasher).hash(" Password!123 ");
+        verifyNoInteractions(jwtService);
     }
 
     @Test
     void rejectsDuplicateBeforeHashingOrSending() {
-        when(users.existsByEmail("hoang@example.com")).thenReturn(true);
-        assertThatThrownBy(() -> auth.register(validRegistration())).isInstanceOf(DuplicateEmailException.class);
-        verifyNoInteractions(verification, tokens);
-        verify(passwords, times(1)).hash(anyString()); // Only the constructor dummy hash.
+        when(userRepository.existsByEmail("hoang@example.com")).thenReturn(true);
+        assertThatThrownBy(() -> authService.register(validRegistration())).isInstanceOf(DuplicateEmailException.class);
+        verifyNoInteractions(emailVerificationService, jwtService);
+        verify(bCryptPasswordHasher, times(1)).hash(anyString()); // Only the constructor dummy hash.
     }
 
     @Test
     void missingSeedIsASystemError() {
-        when(roles.findByName(RoleName.USER)).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> auth.register(validRegistration())).isInstanceOf(IllegalStateException.class);
-        verifyNoInteractions(verification, tokens);
+        when(roleRepository.findByName(RoleName.USER)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> authService.register(validRegistration())).isInstanceOf(IllegalStateException.class);
+        verifyNoInteractions(emailVerificationService, jwtService);
     }
 
     @Test
@@ -84,83 +84,83 @@ class AuthServiceTest {
                 new RegisterRequest("Hoang", "hoang@example.com", "Password123", "+14155552671"),
                 new RegisterRequest("Hoang", "hoang@example.com", "Password123", "0123456789"),
                 new RegisterRequest("Hoang", "hoang@example.com", "Password123", null) }) {
-            assertThatThrownBy(() -> auth.register(invalid)).isInstanceOf(InvalidAuthInputException.class);
+            assertThatThrownBy(() -> authService.register(invalid)).isInstanceOf(InvalidAuthInputException.class);
         }
-        assertThatThrownBy(() -> auth.register(null)).isInstanceOf(InvalidAuthInputException.class);
-        verifyNoInteractions(users, verification, tokens);
+        assertThatThrownBy(() -> authService.register(null)).isInstanceOf(InvalidAuthInputException.class);
+        verifyNoInteractions(userRepository, emailVerificationService, jwtService);
     }
 
     @Test
     void acceptsVietnameseLandlineAndUnicodePassword() {
-        when(verification.register(any())).thenAnswer(invocation -> invocation.getArgument(0));
-        assertThat(auth.register(new RegisterRequest("Hoang", "hoang@example.com",
+        when(emailVerificationService.register(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        assertThat(authService.register(new RegisterRequest("Hoang", "hoang@example.com",
                 "ắ".repeat(24), "+842412345678")).phone()).isEqualTo("02412345678");
     }
 
     @Test
     void logsInOnlyVerifiedActiveUserAndUsesSeconds() {
-        when(users.findByEmail("hoang@example.com")).thenReturn(Optional.of(user(UserStatus.ACTIVE, true)));
-        when(passwords.matches("Password123", "hash-fixture")).thenReturn(true);
-        when(tokens.issue(10L)).thenReturn(new IssuedToken("test-only-token", 3600));
-        var result = auth.login(new LoginRequest(" HOANG@EXAMPLE.COM ", "Password123"));
-        assertThat(result.expiresIn()).isEqualTo(3600);
-        assertThat(result.user().id()).isEqualTo(10L);
-        assertThat(result.toString()).doesNotContain("test-only-token", "hash-fixture");
-        verify(tokens).issue(10L);
+        when(userRepository.findByEmail("hoang@example.com")).thenReturn(Optional.of(user(UserStatus.ACTIVE, true)));
+        when(bCryptPasswordHasher.matches("Password123", "hash-fixture")).thenReturn(true);
+        when(jwtService.issue(10L)).thenReturn(new IssuedToken("test-only-token", 3600));
+        var loginResponse = authService.login(new LoginRequest(" HOANG@EXAMPLE.COM ", "Password123"));
+        assertThat(loginResponse.expiresIn()).isEqualTo(3600);
+        assertThat(loginResponse.user().id()).isEqualTo(10L);
+        assertThat(loginResponse.toString()).doesNotContain("test-only-token", "hash-fixture");
+        verify(jwtService).issue(10L);
     }
 
     @Test
     void deniesWrongPasswordAndDoesNotIssueToken() {
-        when(users.findByEmail("hoang@example.com")).thenReturn(Optional.of(user(UserStatus.ACTIVE, true)));
-        assertThatThrownBy(() -> auth.login(new LoginRequest("hoang@example.com", "wrong")))
+        when(userRepository.findByEmail("hoang@example.com")).thenReturn(Optional.of(user(UserStatus.ACTIVE, true)));
+        assertThatThrownBy(() -> authService.login(new LoginRequest("hoang@example.com", "wrong")))
                 .isInstanceOf(InvalidCredentialsException.class).hasMessage("Invalid email or password");
-        verifyNoInteractions(tokens);
+        verifyNoInteractions(jwtService);
     }
 
     @Test
     void deniesInactiveOrUnverifiedWithTheSameMessage() {
-        when(passwords.matches(anyString(), anyString())).thenReturn(true);
+        when(bCryptPasswordHasher.matches(anyString(), anyString())).thenReturn(true);
         for (UserEntity blocked : new UserEntity[] { user(UserStatus.INACTIVE, true), user(UserStatus.ACTIVE, false) }) {
-            when(users.findByEmail("hoang@example.com")).thenReturn(Optional.of(blocked));
-            assertThatThrownBy(() -> auth.login(new LoginRequest("hoang@example.com", "Password123")))
+            when(userRepository.findByEmail("hoang@example.com")).thenReturn(Optional.of(blocked));
+            assertThatThrownBy(() -> authService.login(new LoginRequest("hoang@example.com", "Password123")))
                     .isInstanceOf(InvalidCredentialsException.class).hasMessage("Invalid email or password");
         }
-        verifyNoInteractions(tokens);
+        verifyNoInteractions(jwtService);
     }
 
     @Test
     void comparesAgainstCachedDummyHashForUnknownEmail() {
-        when(users.findByEmail("missing@example.com")).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> auth.login(new LoginRequest("missing@example.com", "Password123")))
+        when(userRepository.findByEmail("missing@example.com")).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> authService.login(new LoginRequest("missing@example.com", "Password123")))
                 .isInstanceOf(InvalidCredentialsException.class);
-        verify(passwords).matches("Password123", "hash-fixture");
-        verify(passwords, times(1)).hash(anyString());
-        verifyNoInteractions(tokens);
+        verify(bCryptPasswordHasher).matches("Password123", "hash-fixture");
+        verify(bCryptPasswordHasher, times(1)).hash(anyString());
+        verifyNoInteractions(jwtService);
     }
 
     @Test
     void doesNotDisguiseDatabaseOrTokenProviderOutagesAsInvalidCredentials() {
-        when(users.findByEmail("hoang@example.com")).thenThrow(new IllegalStateException("database unavailable"));
-        assertThatThrownBy(() -> auth.login(new LoginRequest("hoang@example.com", "Password123")))
+        when(userRepository.findByEmail("hoang@example.com")).thenThrow(new IllegalStateException("database unavailable"));
+        assertThatThrownBy(() -> authService.login(new LoginRequest("hoang@example.com", "Password123")))
                 .isInstanceOf(IllegalStateException.class);
-        verifyNoInteractions(tokens);
+        verifyNoInteractions(jwtService);
     }
 
     @Test
     void tokenProviderFailureRemainsASystemError() {
-        when(users.findByEmail("hoang@example.com")).thenReturn(Optional.of(user(UserStatus.ACTIVE, true)));
-        when(passwords.matches("Password123", "hash-fixture")).thenReturn(true);
-        when(tokens.issue(10L)).thenThrow(new IllegalStateException("token provider unavailable"));
-        assertThatThrownBy(() -> auth.login(new LoginRequest("hoang@example.com", "Password123")))
+        when(userRepository.findByEmail("hoang@example.com")).thenReturn(Optional.of(user(UserStatus.ACTIVE, true)));
+        when(bCryptPasswordHasher.matches("Password123", "hash-fixture")).thenReturn(true);
+        when(jwtService.issue(10L)).thenThrow(new IllegalStateException("token provider unavailable"));
+        assertThatThrownBy(() -> authService.login(new LoginRequest("hoang@example.com", "Password123")))
                 .isInstanceOf(IllegalStateException.class).hasMessage("token provider unavailable");
     }
 
     @Test
     void rejectsMissingOrMalformedLoginWithoutIssuingTokens() {
-        assertThatThrownBy(() -> auth.login(null)).isInstanceOf(InvalidCredentialsException.class);
-        assertThatThrownBy(() -> auth.login(new LoginRequest("invalid", "Password123")))
+        assertThatThrownBy(() -> authService.login(null)).isInstanceOf(InvalidCredentialsException.class);
+        assertThatThrownBy(() -> authService.login(new LoginRequest("invalid", "Password123")))
                 .isInstanceOf(InvalidCredentialsException.class);
-        verifyNoInteractions(tokens);
+        verifyNoInteractions(jwtService);
     }
 
     @Test
@@ -178,6 +178,6 @@ class AuthServiceTest {
 
     private UserEntity user(UserStatus status, boolean verified) {
         return new UserEntity(10L, "Hoang", "hoang@example.com", "hash-fixture", "0901234567",
-                role, status, verified);
+                roleEntity, status, verified);
     }
 }

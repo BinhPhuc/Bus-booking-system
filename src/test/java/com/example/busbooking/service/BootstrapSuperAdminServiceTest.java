@@ -18,22 +18,23 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class BootstrapSuperAdminServiceTest {
-    private final UserRepository users = mock(UserRepository.class);
-    private final RoleRepository roles = mock(RoleRepository.class);
-    private final BCryptPasswordHasher passwords = mock(BCryptPasswordHasher.class);
-    private final EmailVerificationService verification = mock(EmailVerificationService.class);
-    private final BootstrapSuperAdminService bootstrap = new BootstrapSuperAdminService(users, roles, passwords, verification);
-    private final RegisterRequest request = new RegisterRequest("Root", "root@example.com", "Password123", "0901234567");
+    private final UserRepository userRepository = mock(UserRepository.class);
+    private final RoleRepository roleRepository = mock(RoleRepository.class);
+    private final BCryptPasswordHasher bCryptPasswordHasher = mock(BCryptPasswordHasher.class);
+    private final EmailVerificationService emailVerificationService = mock(EmailVerificationService.class);
+    private final BootstrapSuperAdminService bootstrapSuperAdminService = new BootstrapSuperAdminService(
+            userRepository, roleRepository, bCryptPasswordHasher, emailVerificationService);
+    private final RegisterRequest registerRequest = new RegisterRequest("Root", "root@example.com", "Password123", "0901234567");
 
     @BeforeEach
     void setup() {
-        when(roles.findByName(RoleName.SUPER_ADMIN)).thenReturn(Optional.of(new RoleEntity(3L, RoleName.SUPER_ADMIN)));
-        when(passwords.hash("Password123")).thenReturn("hash-fixture");
+        when(roleRepository.findByName(RoleName.SUPER_ADMIN)).thenReturn(Optional.of(new RoleEntity(3L, RoleName.SUPER_ADMIN)));
+        when(bCryptPasswordHasher.hash("Password123")).thenReturn("hash-fixture");
     }
 
     @Test
     void createsOnlyAnUnverifiedSuperAdminAndSendsOtp() {
-        when(verification.register(any())).thenAnswer(invocation -> {
+        when(emailVerificationService.register(any())).thenAnswer(invocation -> {
             UserEntity pending = invocation.getArgument(0);
             assertThat(pending.getRole().getName()).isEqualTo(RoleName.SUPER_ADMIN);
             assertThat(pending.getStatus()).isEqualTo(UserStatus.ACTIVE);
@@ -41,47 +42,47 @@ class BootstrapSuperAdminServiceTest {
             assertThat(pending.getPasswordHash()).isEqualTo("hash-fixture");
             return pending;
         });
-        assertThat(bootstrap.bootstrap(request)).isEqualTo(BootstrapSuperAdminService.Result.CREATED_VERIFICATION_SENT);
+        assertThat(bootstrapSuperAdminService.bootstrap(registerRequest)).isEqualTo(BootstrapSuperAdminService.Result.CREATED_VERIFICATION_SENT);
     }
 
     @Test
     void existingSuperAdminIsNotResetReactivatedOrResentEvenIfUnverified() {
-        when(users.findByRoleName(RoleName.SUPER_ADMIN)).thenReturn(Optional.of(root(UserStatus.INACTIVE, false)));
-        assertThat(bootstrap.bootstrap(new RegisterRequest(null, " ROOT@EXAMPLE.COM ", null, null)))
+        when(userRepository.findByRoleName(RoleName.SUPER_ADMIN)).thenReturn(Optional.of(root(UserStatus.INACTIVE, false)));
+        assertThat(bootstrapSuperAdminService.bootstrap(new RegisterRequest(null, " ROOT@EXAMPLE.COM ", null, null)))
                 .isEqualTo(BootstrapSuperAdminService.Result.ALREADY_PRESENT);
-        verifyNoInteractions(verification, passwords);
+        verifyNoInteractions(emailVerificationService, bCryptPasswordHasher);
     }
 
     @Test
     void cannotReplaceTheSuperAdminWithAnotherEmail() {
-        when(users.findByRoleName(RoleName.SUPER_ADMIN)).thenReturn(Optional.of(root(UserStatus.ACTIVE, true)));
-        assertThatThrownBy(() -> bootstrap.bootstrap(new RegisterRequest("Root2", "other@example.com", "Password123", "0901234567")))
+        when(userRepository.findByRoleName(RoleName.SUPER_ADMIN)).thenReturn(Optional.of(root(UserStatus.ACTIVE, true)));
+        assertThatThrownBy(() -> bootstrapSuperAdminService.bootstrap(new RegisterRequest("Root2", "other@example.com", "Password123", "0901234567")))
                 .isInstanceOf(IllegalStateException.class);
-        verifyNoInteractions(verification);
+        verifyNoInteractions(emailVerificationService);
     }
 
     @Test
     void existingOrdinaryAccountIsNeverPromotedOrReset() {
-        when(users.findByEmail("root@example.com")).thenReturn(Optional.of(new UserEntity(2L, "User", "root@example.com", "old-hash", "0901234567",
+        when(userRepository.findByEmail("root@example.com")).thenReturn(Optional.of(new UserEntity(2L, "User", "root@example.com", "old-hash", "0901234567",
                 new RoleEntity(1L, RoleName.USER), UserStatus.ACTIVE, true)));
-        assertThatThrownBy(() -> bootstrap.bootstrap(request)).isInstanceOf(IllegalStateException.class);
-        verifyNoInteractions(verification, passwords);
+        assertThatThrownBy(() -> bootstrapSuperAdminService.bootstrap(registerRequest)).isInstanceOf(IllegalStateException.class);
+        verifyNoInteractions(emailVerificationService, bCryptPasswordHasher);
     }
 
     @Test
     void missingSeedOrInvalidInputFailsBeforeCreatingAnything() {
-        when(roles.findByName(RoleName.SUPER_ADMIN)).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> bootstrap.bootstrap(request)).isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> bootstrap.bootstrap(new RegisterRequest("Root", "bad", "short", "bad")))
+        when(roleRepository.findByName(RoleName.SUPER_ADMIN)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> bootstrapSuperAdminService.bootstrap(registerRequest)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> bootstrapSuperAdminService.bootstrap(new RegisterRequest("Root", "bad", "short", "bad")))
                 .isInstanceOf(InvalidAuthInputException.class);
-        verifyNoInteractions(verification);
+        verifyNoInteractions(emailVerificationService);
     }
 
     @Test
     void concurrentWinnerWithSameEmailIsIdempotent() {
-        when(users.findByRoleName(RoleName.SUPER_ADMIN)).thenReturn(Optional.empty(), Optional.of(root(UserStatus.ACTIVE, false)));
-        when(verification.register(any())).thenThrow(new SuperAdminAlreadyExistsException());
-        assertThat(bootstrap.bootstrap(request)).isEqualTo(BootstrapSuperAdminService.Result.ALREADY_PRESENT);
+        when(userRepository.findByRoleName(RoleName.SUPER_ADMIN)).thenReturn(Optional.empty(), Optional.of(root(UserStatus.ACTIVE, false)));
+        when(emailVerificationService.register(any())).thenThrow(new SuperAdminAlreadyExistsException());
+        assertThat(bootstrapSuperAdminService.bootstrap(registerRequest)).isEqualTo(BootstrapSuperAdminService.Result.ALREADY_PRESENT);
     }
 
     private UserEntity root(UserStatus status, boolean verified) {

@@ -9,18 +9,18 @@ import java.io.IOException;
 
 @RequiredArgsConstructor
 public final class JsonCorsProcessor implements CorsProcessor {
-    private final ApiErrorWriter errors;
+    private final ApiErrorWriter apiErrorWriter;
 
     @Override
-    public boolean processRequest(CorsConfiguration config, HttpServletRequest request, HttpServletResponse response)
-            throws IOException {
-        var processor = new DefaultCorsProcessor() {
+    public boolean processRequest(CorsConfiguration corsConfiguration, HttpServletRequest request,
+                                  HttpServletResponse response) throws IOException {
+        var defaultCorsProcessor = new DefaultCorsProcessor() {
             @Override
             protected void rejectRequest(ServerHttpResponse serverResponse) throws IOException {
-                errors.write(request, response, 403, "FORBIDDEN", "Cross-origin request is not allowed");
+                apiErrorWriter.write(request, response, 403, "FORBIDDEN", "Cross-origin request is not allowed");
                 serverResponse.flush();
             }
         };
-        return processor.processRequest(config, request, response);
+        return defaultCorsProcessor.processRequest(corsConfiguration, request, response);
     }
 }

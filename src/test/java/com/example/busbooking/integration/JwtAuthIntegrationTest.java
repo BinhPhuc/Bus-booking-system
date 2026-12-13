@@ -33,15 +33,15 @@ import static org.mockito.Mockito.*;
 @ActiveProfiles("test")
 class JwtAuthIntegrationTest {
     private static final String EMAIL = "jwt.phase2.hoang@example.com";
-    @Autowired private AuthService auth;
-    @Autowired private EmailVerificationService verification;
-    @Autowired private UserRepository users;
-    @Autowired private JwtService jwt;
-    @Autowired private CurrentUserLoader loader;
-    @Autowired private JdbcTemplate jdbc;
-    @Autowired private ApplicationContext context;
-    @Autowired private EmailOutboxDispatcher outbox;
-    @MockitoBean private SmtpEmailVerificationSender sender;
+    @Autowired private AuthService authService;
+    @Autowired private EmailVerificationService emailVerificationService;
+    @Autowired private UserRepository userRepository;
+    @Autowired private JwtService jwtService;
+    @Autowired private CurrentUserLoader currentUserLoader;
+    @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private ApplicationContext applicationContext;
+    @Autowired private EmailOutboxDispatcher emailOutboxDispatcher;
+    @MockitoBean private SmtpEmailVerificationSender smtpEmailVerificationSender;
     private final AtomicReference<String> otp = new AtomicReference<>();
 
     @BeforeEach
@@ -50,80 +50,80 @@ class JwtAuthIntegrationTest {
         doAnswer(invocation -> {
             otp.set(invocation.getArgument(1));
             return null;
-        }).when(sender).send(eq(EMAIL), anyString(), any());
+        }).when(smtpEmailVerificationSender).send(eq(EMAIL), anyString(), any());
     }
 
     @AfterEach
     void cleanup() {
-        jdbc.update("DELETE FROM users WHERE email LIKE 'jwt.phase2.%@example.com'");
+        jdbcTemplate.update("DELETE FROM users WHERE email LIKE 'jwt.phase2.%@example.com'");
         SecurityContextHolder.clearContext();
     }
 
     @Test
     void productionWiringIssuesRealJwtOnlyAfterEmailVerification() {
-        var registered = auth.register(registration());
+        var registered = authService.register(registration());
         assertThat(registered.emailVerified()).isFalse();
-        assertThatThrownBy(() -> auth.login(login())).isInstanceOf(InvalidCredentialsException.class);
-        outbox.dispatchDue();
-        verification.verify(new VerifyEmailRequest(EMAIL, otp.get()));
-        var result = auth.login(login());
-        assertThat(jwt.verify(result.token()).userId()).isEqualTo(registered.id());
-        assertThat(result.expiresIn()).isEqualTo(86400);
-        assertThat(users.findById(registered.id()).orElseThrow().getPasswordHash()).startsWith("$2a$10$");
+        assertThatThrownBy(() -> authService.login(login())).isInstanceOf(InvalidCredentialsException.class);
+        emailOutboxDispatcher.dispatchDue();
+        emailVerificationService.verify(new VerifyEmailRequest(EMAIL, otp.get()));
+        var loginResponse = authService.login(login());
+        assertThat(jwtService.verify(loginResponse.token()).userId()).isEqualTo(registered.id());
+        assertThat(loginResponse.expiresIn()).isEqualTo(86400);
+        assertThat(userRepository.findById(registered.id()).orElseThrow().getPasswordHash()).startsWith("$2a$10$");
     }
 
     @Test
     void filterUsesDatabaseIdentityAndAppliesRoleChangesToTheSameToken() throws Exception {
         String token = verifiedToken();
         assertThat(authenticate(token).role()).isEqualTo(RoleName.USER);
-        jdbc.update("UPDATE users SET role_id = (SELECT id FROM roles WHERE name = 'ADMIN') WHERE email = ?", EMAIL);
-        var principal = authenticate(token);
-        assertThat(principal.role()).isEqualTo(RoleName.ADMIN);
-        assertThat(principal.email()).isEqualTo(EMAIL);
+        jdbcTemplate.update("UPDATE users SET role_id = (SELECT id FROM roles WHERE name = 'ADMIN') WHERE email = ?", EMAIL);
+        var authenticatedPrincipal = authenticate(token);
+        assertThat(authenticatedPrincipal.role()).isEqualTo(RoleName.ADMIN);
+        assertThat(authenticatedPrincipal.email()).isEqualTo(EMAIL);
     }
 
     @Test
     void validTokenCannotAuthenticateAfterAccountIsDisabled() throws Exception {
         String token = verifiedToken();
-        jdbc.update("UPDATE users SET status = 'INACTIVE' WHERE email = ?", EMAIL);
+        jdbcTemplate.update("UPDATE users SET status = 'INACTIVE' WHERE email = ?", EMAIL);
         assertDenied(token);
-        assertThatThrownBy(() -> auth.login(login())).isInstanceOf(InvalidCredentialsException.class);
+        assertThatThrownBy(() -> authService.login(login())).isInstanceOf(InvalidCredentialsException.class);
     }
 
     @Test
     void validTokenCannotAuthenticateAfterAccountDeletion() throws Exception {
         String token = verifiedToken();
-        jdbc.update("DELETE FROM users WHERE email = ?", EMAIL);
+        jdbcTemplate.update("DELETE FROM users WHERE email = ?", EMAIL);
         assertDenied(token);
-        assertThat(jwt.verify(token).userId()).isPositive(); // Cryptographic validity is not account eligibility.
+        assertThat(jwtService.verify(token).userId()).isPositive(); // Cryptographic validity is not account eligibility.
     }
 
     @Test
     void validTokenCannotAuthenticateAfterEmailVerificationIsRevoked() throws Exception {
         String token = verifiedToken();
-        jdbc.update("UPDATE users SET email_verified = FALSE WHERE email = ?", EMAIL);
+        jdbcTemplate.update("UPDATE users SET email_verified = FALSE WHERE email = ?", EMAIL);
         assertDenied(token);
     }
 
     @Test
     void changingTheStoredEmailIsReflectedWithoutTrustingTokenClaims() throws Exception {
         String token = verifiedToken();
-        jdbc.update("UPDATE users SET email = 'jwt.phase2.changed@example.com' WHERE email = ?", EMAIL);
+        jdbcTemplate.update("UPDATE users SET email = 'jwt.phase2.changed@example.com' WHERE email = ?", EMAIL);
         assertThat(authenticate(token).email()).isEqualTo("jwt.phase2.changed@example.com");
     }
 
     @Test
     void filterIsNotAutoRegisteredAsAServletOrSecurityBean() {
-        assertThat(context.getBeansOfType(JwtAuthenticationFilter.class)).isEmpty();
-        assertThat(context.getBeansOfType(AuthService.class)).hasSize(1);
-        assertThat(context.getBeansOfType(JwtService.class)).hasSize(1);
+        assertThat(applicationContext.getBeansOfType(JwtAuthenticationFilter.class)).isEmpty();
+        assertThat(applicationContext.getBeansOfType(AuthService.class)).hasSize(1);
+        assertThat(applicationContext.getBeansOfType(JwtService.class)).hasSize(1);
     }
 
     private String verifiedToken() {
-        auth.register(registration());
-        outbox.dispatchDue();
-        verification.verify(new VerifyEmailRequest(EMAIL, otp.get()));
-        return auth.login(login()).token();
+        authService.register(registration());
+        emailOutboxDispatcher.dispatchDue();
+        emailVerificationService.verify(new VerifyEmailRequest(EMAIL, otp.get()));
+        return authService.login(login()).token();
     }
 
     private AuthenticatedPrincipal authenticate(String token) throws Exception {
@@ -131,11 +131,11 @@ class JwtAuthIntegrationTest {
         var response = new MockHttpServletResponse();
         filter().doFilter(request(token), response, (request, res) -> {
             var authentication = SecurityContextHolder.getContext().getAuthentication();
-            var principal = (AuthenticatedPrincipal) authentication.getPrincipal();
+            var authenticatedPrincipal = (AuthenticatedPrincipal) authentication.getPrincipal();
             assertThat(authentication.getAuthorities()).extracting("authority")
-                    .containsExactly("ROLE_" + principal.role().name());
+                    .containsExactly("ROLE_" + authenticatedPrincipal.role().name());
             assertThat(authentication.getCredentials()).isNull();
-            captured.set(principal);
+            captured.set(authenticatedPrincipal);
         });
         assertThat(response.getStatus()).isEqualTo(200);
         assertThat(captured.get()).isNotNull();
@@ -151,7 +151,7 @@ class JwtAuthIntegrationTest {
     }
 
     private JwtAuthenticationFilter filter() {
-        return new JwtAuthenticationFilter(jwt, loader, (request, response, failure) -> response.setStatus(401));
+        return new JwtAuthenticationFilter(jwtService, currentUserLoader, (request, response, failure) -> response.setStatus(401));
     }
 
     private MockHttpServletRequest request(String token) {

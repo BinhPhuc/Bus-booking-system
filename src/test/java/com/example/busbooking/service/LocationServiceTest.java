@@ -24,72 +24,72 @@ import static org.mockito.Mockito.*;
 class LocationServiceTest {
 
     private static final PageRequest PAGE = PageRequest.of(1, 10);
-    @Mock LocationRepository locations;
-    LocationService service;
+    @Mock LocationRepository locationRepository;
+    LocationService locationService;
 
     @BeforeEach void setUp() {
-        service = new LocationService(locations);
+        locationService = new LocationService(locationRepository);
     }
 
     @Test void createNormalizesWhitespaceBeforeCheckingAndSaving() {
-        when(locations.saveAndFlush(any())).thenAnswer(invocation -> {
-            LocationEntity entity = invocation.getArgument(0);
-            ReflectionTestUtils.setField(entity, "id", 1L);
-            return entity;
+        when(locationRepository.saveAndFlush(any())).thenAnswer(invocation -> {
+            LocationEntity locationEntity = invocation.getArgument(0);
+            ReflectionTestUtils.setField(locationEntity, "id", 1L);
+            return locationEntity;
         });
 
-        LocationResponse result = service.create(new LocationRequest(
+        LocationResponse locationResponse = locationService.create(new LocationRequest(
                 "  Bến   xe Miền Đông ", " TP.   Hồ Chí Minh ", " 292  Đinh Bộ Lĩnh "));
 
-        assertThat(result).isEqualTo(new LocationResponse(1L, "Bến xe Miền Đông", "TP. Hồ Chí Minh", "292 Đinh Bộ Lĩnh"));
-        verify(locations).existsByNameIgnoreCaseAndProvinceIgnoreCaseAndAddressIgnoreCase(
+        assertThat(locationResponse).isEqualTo(new LocationResponse(1L, "Bến xe Miền Đông", "TP. Hồ Chí Minh", "292 Đinh Bộ Lĩnh"));
+        verify(locationRepository).existsByNameIgnoreCaseAndProvinceIgnoreCaseAndAddressIgnoreCase(
                 "Bến xe Miền Đông", "TP. Hồ Chí Minh", "292 Đinh Bộ Lĩnh");
     }
 
     @Test void createRejectsDuplicate() {
-        when(locations.existsByNameIgnoreCaseAndProvinceIgnoreCaseAndAddressIgnoreCase("A", "B", "C"))
+        when(locationRepository.existsByNameIgnoreCaseAndProvinceIgnoreCaseAndAddressIgnoreCase("A", "B", "C"))
                 .thenReturn(true);
 
-        assertThatThrownBy(() -> service.create(new LocationRequest("A", "B", "C")))
+        assertThatThrownBy(() -> locationService.create(new LocationRequest("A", "B", "C")))
                 .isInstanceOf(DuplicateLocationException.class);
-        verify(locations, never()).saveAndFlush(any());
+        verify(locationRepository, never()).saveAndFlush(any());
     }
 
     @Test void updateExcludesCurrentIdFromDuplicateCheck() {
         LocationEntity existing = new LocationEntity("Old", "Old", "Old");
         ReflectionTestUtils.setField(existing, "id", 7L);
-        when(locations.findById(7L)).thenReturn(Optional.of(existing));
-        when(locations.saveAndFlush(existing)).thenReturn(existing);
+        when(locationRepository.findById(7L)).thenReturn(Optional.of(existing));
+        when(locationRepository.saveAndFlush(existing)).thenReturn(existing);
 
-        LocationResponse result = service.update(7L, new LocationRequest("New", "Province", "Address"));
+        LocationResponse locationResponse = locationService.update(7L, new LocationRequest("New", "Province", "Address"));
 
-        assertThat(result).isEqualTo(new LocationResponse(7L, "New", "Province", "Address"));
-        verify(locations).existsDuplicateExcluding("New", "Province", "Address", 7L);
+        assertThat(locationResponse).isEqualTo(new LocationResponse(7L, "New", "Province", "Address"));
+        verify(locationRepository).existsDuplicateExcluding("New", "Province", "Address", 7L);
     }
 
     @Test void updateRejectsMissingLocation() {
-        when(locations.findById(99L)).thenReturn(Optional.empty());
+        when(locationRepository.findById(99L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.update(99L, new LocationRequest("A", "B", "C")))
+        assertThatThrownBy(() -> locationService.update(99L, new LocationRequest("A", "B", "C")))
                 .isInstanceOf(ResourceNotFoundException.class);
-        verify(locations, never()).saveAndFlush(any());
+        verify(locationRepository, never()).saveAndFlush(any());
     }
 
     @Test void searchTreatsBlankAsAllAndRejectsOverOneHundredCharacters() {
-        when(locations.search("", PAGE)).thenReturn(Page.empty(PAGE));
-        service.search("   ", PAGE);
-        verify(locations).search("", PAGE);
+        when(locationRepository.search("", PAGE)).thenReturn(Page.empty(PAGE));
+        locationService.search("   ", PAGE);
+        verify(locationRepository).search("", PAGE);
 
-        assertThatThrownBy(() -> service.search("x".repeat(101), PAGE))
+        assertThatThrownBy(() -> locationService.search("x".repeat(101), PAGE))
                 .isInstanceOf(BusinessException.class);
     }
 
     @Test void validationUsesNormalizedLengthAndRejectsBlankFields() {
-        when(locations.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
-        service.create(new LocationRequest("A".repeat(100), "B", "C"));
-        assertThatThrownBy(() -> service.create(new LocationRequest("A".repeat(101), "B", "C")))
+        when(locationRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        locationService.create(new LocationRequest("A".repeat(100), "B", "C"));
+        assertThatThrownBy(() -> locationService.create(new LocationRequest("A".repeat(101), "B", "C")))
                 .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> service.create(new LocationRequest(" \t ", "B", "C")))
+        assertThatThrownBy(() -> locationService.create(new LocationRequest(" \t ", "B", "C")))
                 .isInstanceOf(BusinessException.class);
     }
 }

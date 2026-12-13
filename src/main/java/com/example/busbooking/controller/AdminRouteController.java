@@ -19,7 +19,7 @@ import java.net.URI;
 @SecurityRequirement(name = "bearerAuth")
 @RequiredArgsConstructor
 public class AdminRouteController {
-    private final RouteService service;
+    private final RouteService routeService;
 
     @GetMapping
     @Operation(summary = "List routes with optional endpoint and status filters")
@@ -29,19 +29,21 @@ public class AdminRouteController {
             @RequestParam(required = false) RouteStatus status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int limit) {
-        return PageResponse.from(service.search(originId, destinationId, status, PageResponse.request(page, limit)));
+        return PageResponse.from(routeService.search(originId, destinationId, status,
+                PageResponse.request(page, limit)));
     }
 
     @PostMapping
     @Operation(summary = "Create an active transport route")
-    public ResponseEntity<RouteResponse> create(@Valid @RequestBody CreateRouteRequest request) {
-        RouteResponse response = service.create(request.toRouteRequest());
-        return ResponseEntity.created(URI.create("/api/admin/routes/" + response.id())).body(response);
+    public ResponseEntity<RouteResponse> create(@Valid @RequestBody CreateRouteRequest createRouteRequest) {
+        RouteResponse routeResponse = routeService.create(createRouteRequest.toRouteRequest());
+        return ResponseEntity.created(URI.create("/api/admin/routes/" + routeResponse.id()))
+                .body(routeResponse);
     }
 
     @PutMapping("/{routeId}")
     @Operation(summary = "Replace a transport route")
-    public RouteResponse update(@PathVariable Long routeId, @Valid @RequestBody RouteRequest request) {
-        return service.update(routeId, request);
+    public RouteResponse update(@PathVariable Long routeId, @Valid @RequestBody RouteRequest routeRequest) {
+        return routeService.update(routeId, routeRequest);
     }
 }

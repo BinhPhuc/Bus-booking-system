@@ -19,8 +19,9 @@ import org.springframework.http.ResponseEntity;
 public interface UserApi {
 
     @Operation(summary = "Read your own profile")
-    ResponseEntity<UserResponse> profile(AuthenticatedPrincipal principal);
+    ResponseEntity<UserResponse> profile(AuthenticatedPrincipal authenticatedPrincipal);
 
     @Operation(summary = "Replace your full name and Vietnamese contact phone")
-    ResponseEntity<UserResponse> update(AuthenticatedPrincipal principal,                                    UpdateProfileRequest request);
+    ResponseEntity<UserResponse> update(AuthenticatedPrincipal authenticatedPrincipal,
+                                        UpdateProfileRequest updateProfileRequest);
 }

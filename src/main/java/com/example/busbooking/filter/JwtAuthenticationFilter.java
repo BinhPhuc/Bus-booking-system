@@ -24,9 +24,9 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public final class JwtAuthenticationFilter extends OncePerRequestFilter {
     private static final Pattern BEARER = Pattern.compile("Bearer ([^\\s]+)", Pattern.CASE_INSENSITIVE);
-    private final JwtService jwt;
-    private final CurrentUserLoader users;
-    private final AuthenticationEntryPoint entryPoint;
+    private final JwtService jwtService;
+    private final CurrentUserLoader currentUserLoader;
+    private final AuthenticationEntryPoint authenticationEntryPoint;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
@@ -41,22 +41,23 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
                 if (candidate.matches("(?is)Bearer(?:\\s.*)?")) {
                     var bearer = BEARER.matcher(header);
                     if (!bearer.matches()) { throw new JwtAuthenticationException(); }
-                    var token = jwt.verify(bearer.group(1));
-                    var principal = users.loadById(token.userId());
+                    var verifiedToken = jwtService.verify(bearer.group(1));
+                    var authenticatedPrincipal = currentUserLoader.loadById(verifiedToken.userId());
                     if (SecurityContextHolder.getContext().getAuthentication() == null) {
-                        var authentication = UsernamePasswordAuthenticationToken.authenticated(principal, null,
-                                List.of(new SimpleGrantedAuthority("ROLE_" + principal.role().name())));
+                        var authentication = UsernamePasswordAuthenticationToken.authenticated(
+                                authenticatedPrincipal, null,
+                                List.of(new SimpleGrantedAuthority("ROLE_" + authenticatedPrincipal.role().name())));
                         authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                        var context = SecurityContextHolder.createEmptyContext();
-                        context.setAuthentication(authentication);
-                        SecurityContextHolder.setContext(context);
+                        var securityContext = SecurityContextHolder.createEmptyContext();
+                        securityContext.setAuthentication(authentication);
+                        SecurityContextHolder.setContext(securityContext);
                         ownsContext = true;
                     }
                 }
             }
         } catch (AuthenticationException invalid) {
             SecurityContextHolder.clearContext();
-            entryPoint.commence(request, response, new JwtAuthenticationException());
+            authenticationEntryPoint.commence(request, response, new JwtAuthenticationException());
             return;
         }
         // Downstream exceptions must not be mistaken for invalid tokens.

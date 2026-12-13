@@ -32,10 +32,10 @@ import java.time.ZoneId;
 public class TripService {
     private static final ZoneId TRIP_TIME_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
-    private final TripRepository trips;
-    private final RouteRepository routes;
-    private final VehicleRepository vehicles;
-    private final BookingRepository bookings;
+    private final TripRepository tripRepository;
+    private final RouteRepository routeRepository;
+    private final VehicleRepository vehicleRepository;
+    private final BookingRepository bookingRepository;
     private final Clock clock;
 
     @Cacheable(cacheNames = "tripSearch",
@@ -45,20 +45,21 @@ public class TripService {
     public PageResponse<TripResponse> searchTrips(Long originId, Long destinationId,
                                                   LocalDate departureDate, PageRequest page) {
         LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), TRIP_TIME_ZONE);
-        return PageResponse.from(trips.search(originId, destinationId, startOfDay(departureDate),
+        return PageResponse.from(tripRepository.search(originId, destinationId, startOfDay(departureDate),
                 startOfNextDay(departureDate), now, page).map(TripResponse::from));
     }
 
     @Transactional(readOnly = true)
     public TripResponse getTripById(Long tripId) {
-        return trips.findDetailedById(tripId).map(TripResponse::from)
+        return tripRepository.findDetailedById(tripId).map(TripResponse::from)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip not found with id: " + tripId));
     }
 
     @Transactional(readOnly = true)
     public Page<TripResponse> listForAdmin(Long routeId, TripStatus status, LocalDate departureDate,
                                            Pageable pageable) {
-        return trips.findForAdmin(routeId, status, startOfDay(departureDate), startOfNextDay(departureDate), pageable)
+        return tripRepository.findForAdmin(routeId, status, startOfDay(departureDate),
+                        startOfNextDay(departureDate), pageable)
                 .map(TripResponse::from);
     }
 
@@ -71,76 +72,78 @@ public class TripService {
     }
 
     @Transactional
-    public TripResponse create(TripRequest request) {
-        return saveSchedule(new TripEntity(), request);
+    public TripResponse create(TripRequest tripRequest) {
+        return saveSchedule(new TripEntity(), tripRequest);
     }
 
     @Transactional
-    public TripResponse update(Long tripId, TripRequest request) {
-        TripEntity trip = lockedTrip(tripId);
-        requireScheduled(trip);
-        return saveSchedule(trip, request);
+    public TripResponse update(Long tripId, TripRequest tripRequest) {
+        TripEntity tripEntity = lockedTrip(tripId);
+        requireScheduled(tripEntity);
+        return saveSchedule(tripEntity, tripRequest);
     }
 
-    private TripResponse saveSchedule(TripEntity trip, TripRequest request) {
-        validate(request);
+    private TripResponse saveSchedule(TripEntity tripEntity, TripRequest tripRequest) {
+        validate(tripRequest);
         // Lock the route before the vehicle to serialize assignments with catalog changes.
-        var route = routes.findByIdForUpdate(request.routeId())
-                .orElseThrow(() -> new ResourceNotFoundException("Route not found with id: " + request.routeId()));
-        var vehicle = vehicles.findByIdForUpdate(request.vehicleId())
-                .orElseThrow(() -> new ResourceNotFoundException("Vehicle not found with id: " + request.vehicleId()));
-        if (route.getStatus() != RouteStatus.ACTIVE || vehicle.getStatus() != VehicleStatus.ACTIVE) {
+        var routeEntity = routeRepository.findByIdForUpdate(tripRequest.routeId())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Route not found with id: " + tripRequest.routeId()));
+        var vehicleEntity = vehicleRepository.findByIdForUpdate(tripRequest.vehicleId())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Vehicle not found with id: " + tripRequest.vehicleId()));
+        if (routeEntity.getStatus() != RouteStatus.ACTIVE || vehicleEntity.getStatus() != VehicleStatus.ACTIVE) {
             throw new BusinessException("Route and vehicle must be active");
         }
-        int seats = availableSeats(trip, vehicle);
-        trip.updateDetails(route, vehicle, request.departureTime(), request.arrivalTime(),
-                request.price(), seats, TripStatus.SCHEDULED);
-        return TripResponse.from(trips.saveAndFlush(trip));
+        int seats = availableSeats(tripEntity, vehicleEntity);
+        tripEntity.updateDetails(routeEntity, vehicleEntity, tripRequest.departureTime(), tripRequest.arrivalTime(),
+                tripRequest.price(), seats, TripStatus.SCHEDULED);
+        return TripResponse.from(tripRepository.saveAndFlush(tripEntity));
     }
 
-    private int availableSeats(TripEntity trip, VehicleEntity vehicle) {
-        if (trip.getId() == null) return vehicle.getSeatCapacity();
-        if (trip.getVehicle().getId().equals(vehicle.getId())) return trip.getAvailableSeats();
+    private int availableSeats(TripEntity tripEntity, VehicleEntity vehicleEntity) {
+        if (tripEntity.getId() == null) return vehicleEntity.getSeatCapacity();
+        if (tripEntity.getVehicle().getId().equals(vehicleEntity.getId())) return tripEntity.getAvailableSeats();
 
         // Booking creation and cancellation take the same trip lock before changing seats.
-        long confirmedSeats = bookings.countConfirmedSeats(trip.getId());
-        if (confirmedSeats > vehicle.getSeatCapacity()) {
+        long confirmedSeats = bookingRepository.countConfirmedSeats(tripEntity.getId());
+        if (confirmedSeats > vehicleEntity.getSeatCapacity()) {
             throw new TripConflictException("Vehicle capacity is smaller than confirmed booked seats");
         }
-        return vehicle.getSeatCapacity() - (int) confirmedSeats;
+        return vehicleEntity.getSeatCapacity() - (int) confirmedSeats;
     }
 
     @Transactional
     public TripResponse cancel(Long tripId) {
-        TripEntity trip = lockedTrip(tripId);
-        if (trip.getStatus() == TripStatus.CANCELLED) return TripResponse.from(trip);
-        requireScheduled(trip);
-        if (bookings.countConfirmedSeats(tripId) > 0) {
+        TripEntity tripEntity = lockedTrip(tripId);
+        if (tripEntity.getStatus() == TripStatus.CANCELLED) return TripResponse.from(tripEntity);
+        requireScheduled(tripEntity);
+        if (bookingRepository.countConfirmedSeats(tripId) > 0) {
             throw new TripConflictException("Trip has confirmed bookings and cannot be cancelled");
         }
-        trip.cancel();
-        return TripResponse.from(trips.saveAndFlush(trip));
+        tripEntity.cancel();
+        return TripResponse.from(tripRepository.saveAndFlush(tripEntity));
     }
 
     private TripEntity lockedTrip(Long tripId) {
-        return trips.findByIdForUpdate(tripId)
+        return tripRepository.findByIdForUpdate(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip not found with id: " + tripId));
     }
 
-    private void requireScheduled(TripEntity trip) {
-        if (trip.getStatus() != TripStatus.SCHEDULED) {
+    private void requireScheduled(TripEntity tripEntity) {
+        if (tripEntity.getStatus() != TripStatus.SCHEDULED) {
             throw new TripConflictException("Only scheduled trips can be changed or cancelled");
         }
     }
 
-    private void validate(TripRequest request) {
-        if (request == null || request.routeId() == null || request.routeId() <= 0
-                || request.vehicleId() == null || request.vehicleId() <= 0
-                || request.departureTime() == null || request.arrivalTime() == null
-                || !request.arrivalTime().isAfter(request.departureTime())
-                || request.price() == null || request.price().signum() < 0
-                || request.price().scale() > 2
-                || request.price().compareTo(new java.math.BigDecimal("9999999999.99")) > 0) {
+    private void validate(TripRequest tripRequest) {
+        if (tripRequest == null || tripRequest.routeId() == null || tripRequest.routeId() <= 0
+                || tripRequest.vehicleId() == null || tripRequest.vehicleId() <= 0
+                || tripRequest.departureTime() == null || tripRequest.arrivalTime() == null
+                || !tripRequest.arrivalTime().isAfter(tripRequest.departureTime())
+                || tripRequest.price() == null || tripRequest.price().signum() < 0
+                || tripRequest.price().scale() > 2
+                || tripRequest.price().compareTo(new java.math.BigDecimal("9999999999.99")) > 0) {
             throw new BusinessException("Invalid trip times, price or references");
         }
     }

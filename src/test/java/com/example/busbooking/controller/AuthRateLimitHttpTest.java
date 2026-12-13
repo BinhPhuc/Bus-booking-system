@@ -24,15 +24,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class AuthRateLimitHttpTest {
     private static final AtomicInteger IPS = new AtomicInteger();
-    @Autowired MockMvc mvc;
-    @MockitoBean AuthService auth;
+    @Autowired MockMvc mockMvc;
+    @MockitoBean AuthService authService;
     private String ip;
     private static final String BODY = "{\"email\":\"hoang@example.com\",\"password\":\"Password123\"}";
 
     @BeforeEach
     void setup() {
         ip = "192.0.2." + IPS.incrementAndGet();
-        when(auth.login(any())).thenThrow(new InvalidCredentialsException());
+        when(authService.login(any())).thenThrow(new InvalidCredentialsException());
     }
 
     @Test
@@ -43,7 +43,7 @@ class AuthRateLimitHttpTest {
                 .andExpect(jsonPath("$.error").value("RATE_LIMITED"))
                 .andExpect(header().exists("Retry-After")).andReturn();
         assertThat(Integer.parseInt(blocked.getResponse().getHeader("Retry-After"))).isBetween(1, 60);
-        verify(auth, times(2)).login(any());
+        verify(authService, times(2)).login(any());
     }
 
     @Test
@@ -51,27 +51,27 @@ class AuthRateLimitHttpTest {
         attempt("{broken", "1.1.1.1").andExpect(status().isBadRequest());
         attempt(BODY, "1.1.1.1").andExpect(status().isUnauthorized());
         attempt(BODY, "1.1.1.1").andExpect(status().isTooManyRequests());
-        verify(auth, times(1)).login(any());
+        verify(authService, times(1)).login(any());
     }
 
     @Test
     void encodedEndpointCannotBypassProtection() throws Exception {
         attempt(BODY, "1.1.1.1").andExpect(status().isUnauthorized());
         attempt(BODY, "1.1.1.1").andExpect(status().isUnauthorized());
-        var response = mvc.perform(post(URI.create("/api/auth/%6cogin")).with(request -> { request.setRemoteAddr(ip); return request; })
+        var response = mockMvc.perform(post(URI.create("/api/auth/%6cogin")).with(request -> { request.setRemoteAddr(ip); return request; })
                 .contentType(MediaType.APPLICATION_JSON).content(BODY)).andReturn().getResponse();
         assertThat(response.getStatus()).isIn(400, 429);
-        verify(auth, times(2)).login(any());
+        verify(authService, times(2)).login(any());
     }
 
     @Test
     void docsAreNotPublicWhenDisabled() throws Exception {
-        mvc.perform(get("/v3/api-docs")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/v3/api-docs")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/swagger-ui/index.html")).andExpect(status().isUnauthorized());
     }
 
     private ResultActions attempt(String body, String forwarded) throws Exception {
-        return mvc.perform(post("/api/auth/login").with(request -> { request.setRemoteAddr(ip); return request; })
+        return mockMvc.perform(post("/api/auth/login").with(request -> { request.setRemoteAddr(ip); return request; })
                 .header("X-Forwarded-For", forwarded).contentType(MediaType.APPLICATION_JSON).content(body));
     }
 }

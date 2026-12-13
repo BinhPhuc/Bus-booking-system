@@ -14,11 +14,11 @@ import java.util.List;
 @RequestMapping("/api/locations")
 @RequiredArgsConstructor
 public class LocationController {
-    private final LocationService service;
+    private final LocationService locationService;
 
     @GetMapping
     @Operation(summary = "List locations for trip search")
     public List<LocationResponse> list(@RequestParam(required = false) String q) {
-        return service.list(q);
+        return locationService.list(q);
     }
 }

@@ -16,9 +16,10 @@ public record BookingResponse(
         BigDecimal totalAmount,
         BookingStatus status,
         LocalDateTime bookedAt) {
-    public static BookingResponse from(BookingEntity booking) {
-        return new BookingResponse(booking.getId(), booking.getBookingCode(), booking.getTripId(),
-                booking.getPassengerName(), booking.getPassengerPhone(), booking.getQuantity(),
-                booking.getUnitPrice(), booking.getTotalAmount(), booking.getStatus(), booking.getBookedAt());
+    public static BookingResponse from(BookingEntity bookingEntity) {
+        return new BookingResponse(bookingEntity.getId(), bookingEntity.getBookingCode(), bookingEntity.getTripId(),
+                bookingEntity.getPassengerName(), bookingEntity.getPassengerPhone(), bookingEntity.getQuantity(),
+                bookingEntity.getUnitPrice(), bookingEntity.getTotalAmount(),
+                bookingEntity.getStatus(), bookingEntity.getBookedAt());
     }
 }

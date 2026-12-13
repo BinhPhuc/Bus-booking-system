@@ -17,20 +17,21 @@ import org.springframework.web.bind.annotation.*;
 @SecurityRequirement(name = "bearerAuth")
 @RequiredArgsConstructor
 public class UserController implements UserApi {
-    private final UserService users;
+    private final UserService userService;
 
     @Override
     @GetMapping
-    public ResponseEntity<UserResponse> profile(@AuthenticationPrincipal AuthenticatedPrincipal principal) {
+    public ResponseEntity<UserResponse> profile(
+            @AuthenticationPrincipal AuthenticatedPrincipal authenticatedPrincipal) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(users.getProfile(principal.userId()));
+                .body(userService.getProfile(authenticatedPrincipal.userId()));
     }
 
     @Override
     @PutMapping
-    public ResponseEntity<UserResponse> update(@AuthenticationPrincipal AuthenticatedPrincipal principal,
-                                               @Valid @RequestBody UpdateProfileRequest request) {
+    public ResponseEntity<UserResponse> update(@AuthenticationPrincipal AuthenticatedPrincipal authenticatedPrincipal,
+                                               @Valid @RequestBody UpdateProfileRequest updateProfileRequest) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(users.updateProfile(principal.userId(), request));
+                .body(userService.updateProfile(authenticatedPrincipal.userId(), updateProfileRequest));
     }
 }

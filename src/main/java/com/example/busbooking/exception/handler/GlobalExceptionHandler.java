@@ -39,7 +39,7 @@ import java.util.*;
 @RestControllerAdvice
 @RequiredArgsConstructor
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
-    private final ApiErrorWriter errors;
+    private final ApiErrorWriter apiErrorWriter;
 
     @ExceptionHandler(InvalidAuthInputException.class)
     public ResponseEntity<Object> invalidInput(InvalidAuthInputException error, WebRequest request) {
@@ -227,6 +227,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setCacheControl(CacheControl.noStore());
         String path = ((ServletWebRequest) request).getRequest().getRequestURI();
-        return new ResponseEntity<>(errors.body(path, status, code, message, details), headers, HttpStatusCode.valueOf(status));
+        return new ResponseEntity<>(apiErrorWriter.body(path, status, code, message, details),
+                headers, HttpStatusCode.valueOf(status));
     }
 }

@@ -16,9 +16,9 @@ public record BookingHistoryResponse(
         BookingStatus status,
         LocalDateTime bookedAt
 ) {
-    public static BookingHistoryResponse from(BookingEntity booking) {
-        return new BookingHistoryResponse(booking.getId(), booking.getBookingCode(), booking.getTripId(),
-                booking.getPassengerName(), booking.getPassengerPhone(), booking.getQuantity(),
-                booking.getTotalAmount(), booking.getStatus(), booking.getBookedAt());
+    public static BookingHistoryResponse from(BookingEntity bookingEntity) {
+        return new BookingHistoryResponse(bookingEntity.getId(), bookingEntity.getBookingCode(),
+                bookingEntity.getTripId(), bookingEntity.getPassengerName(), bookingEntity.getPassengerPhone(),
+                bookingEntity.getQuantity(), bookingEntity.getTotalAmount(), bookingEntity.getStatus(), bookingEntity.getBookedAt());
     }
 }

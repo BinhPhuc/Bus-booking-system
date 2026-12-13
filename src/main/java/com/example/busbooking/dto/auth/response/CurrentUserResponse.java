@@ -5,8 +5,8 @@ import com.example.busbooking.enums.RoleName;
 
 public record CurrentUserResponse(Long id, String fullName, String email, String phone,
                          RoleName role, boolean emailVerified) {
-    public static CurrentUserResponse from(UserEntity user) {
-        return new CurrentUserResponse(user.getId(), user.getFullName(), user.getEmail(),
-                user.getPhone(), user.getRole().getName(), user.isEmailVerified());
+    public static CurrentUserResponse from(UserEntity userEntity) {
+        return new CurrentUserResponse(userEntity.getId(), userEntity.getFullName(), userEntity.getEmail(),
+                userEntity.getPhone(), userEntity.getRole().getName(), userEntity.isEmailVerified());
     }
 }

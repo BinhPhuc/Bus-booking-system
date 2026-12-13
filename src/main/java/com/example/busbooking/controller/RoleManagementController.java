@@ -17,13 +17,15 @@ import org.springframework.web.bind.annotation.*;
 @SecurityRequirement(name = "bearerAuth")
 @RequiredArgsConstructor
 public class RoleManagementController implements RoleManagementApi {
-    private final RoleManagementService roles;
+    private final RoleManagementService roleManagementService;
 
     @Override
     @PutMapping("/api/admin/users/{userId}/role")
-    public ResponseEntity<UserResponse> changeRole(@AuthenticationPrincipal AuthenticatedPrincipal principal,
-            @PathVariable Long userId, @Valid @RequestBody ChangeRoleRequest request) {
+    public ResponseEntity<UserResponse> changeRole(
+            @AuthenticationPrincipal AuthenticatedPrincipal authenticatedPrincipal,
+            @PathVariable Long userId, @Valid @RequestBody ChangeRoleRequest changeRoleRequest) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(roles.changeRole(principal.userId(), userId, RoleName.valueOf(request.role().name())));
+                .body(roleManagementService.changeRole(authenticatedPrincipal.userId(), userId,
+                        RoleName.valueOf(changeRoleRequest.role().name())));
     }
 }

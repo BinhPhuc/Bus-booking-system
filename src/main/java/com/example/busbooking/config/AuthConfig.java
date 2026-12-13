@@ -12,10 +12,12 @@ import java.time.Clock;
 @EnableConfigurationProperties(JwtProperties.class)
 public class AuthConfig {
     @Bean
-    public JwtService jwtService(JwtProperties properties, Clock clock) {
-        return new JwtService(properties, clock);
+    public JwtService jwtService(JwtProperties jwtProperties, Clock clock) {
+        return new JwtService(jwtProperties, clock);
     }
 
     @Bean
-    public CurrentUserLoader currentUserLoader(UserRepository users) { return new CurrentUserLoader(users); }
+    public CurrentUserLoader currentUserLoader(UserRepository userRepository) {
+        return new CurrentUserLoader(userRepository);
+    }
 }

@@ -26,10 +26,10 @@ public class EmailVerificationService {
     public static final Duration RESEND_COOLDOWN = Duration.ofSeconds(60);
     public static final int MAX_ATTEMPTS = 5;
 
-    private final UserRepository users;
-    private final EmailVerificationRepository verifications;
-    private final EmailOutboxRepository outbox;
-    private final HmacVerificationCodeProvider codes;
+    private final UserRepository userRepository;
+    private final EmailVerificationRepository emailVerificationRepository;
+    private final EmailOutboxRepository emailOutboxRepository;
+    private final HmacVerificationCodeProvider hmacVerificationCodeProvider;
     private final Clock clock;
 
     @Transactional
@@ -39,7 +39,7 @@ public class EmailVerificationService {
         }
         UserEntity saved;
         try {
-            saved = users.saveAndFlush(pending);
+            saved = userRepository.saveAndFlush(pending);
         } catch (DataIntegrityViolationException error) {
             if (DatabaseConstraints.isUniqueViolation(error, "uk_users_email")) {
                 throw new DuplicateEmailException();
@@ -55,32 +55,35 @@ public class EmailVerificationService {
 
     // A rejected code must still commit the failed-attempt counter.
     @Transactional(noRollbackFor = InvalidVerificationCodeException.class)
-    public void verify(VerifyEmailRequest request) {
-        if (request == null || request.code() == null || !request.code().matches("[0-9]{6}")) {
+    public void verify(VerifyEmailRequest verifyEmailRequest) {
+        if (verifyEmailRequest == null || verifyEmailRequest.code() == null
+                || !verifyEmailRequest.code().matches("[0-9]{6}")) {
             throw new InvalidVerificationCodeException();
         }
-        String email = AuthInputPolicy.email(request.email());
-        long userId = verifications.lockPendingUser(email).orElseThrow(InvalidVerificationCodeException::new);
-        var challenge = verifications.findChallenge(userId).orElseThrow(InvalidVerificationCodeException::new);
+        String email = AuthInputPolicy.email(verifyEmailRequest.email());
+        long userId = emailVerificationRepository.lockPendingUser(email)
+                .orElseThrow(InvalidVerificationCodeException::new);
+        var challenge = emailVerificationRepository.findChallenge(userId)
+                .orElseThrow(InvalidVerificationCodeException::new);
         if (challenge.digest() == null || !clock.instant().isBefore(challenge.expiresAt())
                 || challenge.attempts() >= MAX_ATTEMPTS) {
             throw new InvalidVerificationCodeException();
         }
-        if (!codes.matches(email, request.code(), challenge.digest())) {
-            verifications.recordFailedAttempt(userId);
+        if (!hmacVerificationCodeProvider.matches(email, verifyEmailRequest.code(), challenge.digest())) {
+            emailVerificationRepository.recordFailedAttempt(userId);
             throw new InvalidVerificationCodeException();
         }
-        verifications.markVerified(userId);
+        emailVerificationRepository.markVerified(userId);
     }
 
     @Transactional
     public void resend(String rawEmail) {
         String email = AuthInputPolicy.email(rawEmail);
-        var pending = verifications.lockPendingUser(email);
+        var pending = emailVerificationRepository.lockPendingUser(email);
         if (pending.isEmpty()) return;
         long userId = pending.get();
         Instant now = clock.instant();
-        var challenge = verifications.findChallenge(userId);
+        var challenge = emailVerificationRepository.findChallenge(userId);
         if (challenge.isPresent() && now.isBefore(challenge.get().sentAt().plus(RESEND_COOLDOWN))) {
             throw new VerificationRateLimitException();
         }
@@ -89,7 +92,7 @@ public class EmailVerificationService {
 
     private void queueVerification(long userId, Instant now) {
         // Invalidate the previous code immediately. The worker generates the next one before sending.
-        verifications.resetChallenge(userId, now, now.plus(CODE_TTL));
-        outbox.enqueue(userId, now);
+        emailVerificationRepository.resetChallenge(userId, now, now.plus(CODE_TTL));
+        emailOutboxRepository.enqueue(userId, now);
     }
 }

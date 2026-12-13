@@ -19,19 +19,20 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class OperatorService {
-    private final OperatorRepository operators;
+    private final OperatorRepository operatorRepository;
 
     @Transactional(readOnly = true)
     public Page<OperatorResponse> search(String query, OperatorStatus status, Pageable pageable) {
         String statusFilter = status == null ? "" : status.name();
-        return operators.search(OperatorInputPolicy.query(query), statusFilter, pageable)
+        return operatorRepository.search(OperatorInputPolicy.query(query), statusFilter, pageable)
                 .map(OperatorResponse::from);
     }
 
     @Transactional
-    public OperatorResponse create(OperatorRequest request) {
-        OperatorRequest details = normalize(request);
-        if (operators.existsByNameIgnoreCase(details.name()) || operators.existsByEmail(details.email())) {
+    public OperatorResponse create(OperatorRequest operatorRequest) {
+        OperatorRequest details = normalize(operatorRequest);
+        if (operatorRepository.existsByNameIgnoreCase(details.name())
+                || operatorRepository.existsByEmail(details.email())) {
             throw new DuplicateOperatorException();
         }
         return save(new OperatorEntity(details.name(), details.address(), details.phone(), details.email(),
@@ -39,45 +40,46 @@ public class OperatorService {
     }
 
     @Transactional
-    public OperatorResponse update(Long operatorId, OperatorRequest request) {
+    public OperatorResponse update(Long operatorId, OperatorRequest operatorRequest) {
         if (operatorId == null || operatorId <= 0) {
             throw new ResourceNotFoundException("Operator not found with id: " + operatorId);
         }
-        OperatorEntity operator = operators.findByIdForUpdate(operatorId)
+        OperatorEntity operatorEntity = operatorRepository.findByIdForUpdate(operatorId)
                 .orElseThrow(() -> new ResourceNotFoundException("Operator not found with id: " + operatorId));
-        if (request == null || request.status() == null) {
+        if (operatorRequest == null || operatorRequest.status() == null) {
             throw new InvalidOperatorInputException("status", "status is required");
         }
-        OperatorRequest details = normalize(request);
-        if (operators.existsNameExcluding(details.name(), operatorId)
-                || operators.existsEmailExcluding(details.email(), operatorId)) {
+        OperatorRequest details = normalize(operatorRequest);
+        if (operatorRepository.existsNameExcluding(details.name(), operatorId)
+                || operatorRepository.existsEmailExcluding(details.email(), operatorId)) {
             throw new DuplicateOperatorException();
         }
-        if (operator.getStatus() == OperatorStatus.ACTIVE && details.status() == OperatorStatus.INACTIVE
-                && operators.hasOperationalDependencies(operatorId)) {
+        if (operatorEntity.getStatus() == OperatorStatus.ACTIVE && details.status() == OperatorStatus.INACTIVE
+                && operatorRepository.hasOperationalDependencies(operatorId)) {
             throw new OperatorInUseException();
         }
-        operator.updateDetails(details.name(), details.address(), details.phone(), details.email(), details.status());
-        return save(operator);
+        operatorEntity.updateDetails(details.name(), details.address(), details.phone(),
+                details.email(), details.status());
+        return save(operatorEntity);
     }
 
-    private OperatorResponse save(OperatorEntity operator) {
+    private OperatorResponse save(OperatorEntity operatorEntity) {
         try {
-            return OperatorResponse.from(operators.saveAndFlush(operator));
+            return OperatorResponse.from(operatorRepository.saveAndFlush(operatorEntity));
         } catch (DataIntegrityViolationException error) {
             throw new DuplicateOperatorException();
         }
     }
 
-    private OperatorRequest normalize(OperatorRequest request) {
-        if (request == null) {
+    private OperatorRequest normalize(OperatorRequest operatorRequest) {
+        if (operatorRequest == null) {
             throw new InvalidOperatorInputException("request", "Operator data is required");
         }
         return new OperatorRequest(
-                OperatorInputPolicy.text(request.name(), "name", 150),
-                OperatorInputPolicy.text(request.address(), "address", 255),
-                OperatorInputPolicy.phone(request.phone()),
-                OperatorInputPolicy.email(request.email()),
-                request.status());
+                OperatorInputPolicy.text(operatorRequest.name(), "name", 150),
+                OperatorInputPolicy.text(operatorRequest.address(), "address", 255),
+                OperatorInputPolicy.phone(operatorRequest.phone()),
+                OperatorInputPolicy.email(operatorRequest.email()),
+                operatorRequest.status());
     }
 }

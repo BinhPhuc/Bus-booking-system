@@ -53,36 +53,36 @@ public class BookingService {
     }
 
     @Transactional
-    public BookingResponse create(Long userId, BookingRequest request, String idempotencyKey) {
-        Long tripId = request.tripId();
-        int quantity = request.quantity();
+    public BookingResponse create(Long userId, BookingRequest bookingRequest, String idempotencyKey) {
+        Long tripId = bookingRequest.tripId();
+        int quantity = bookingRequest.quantity();
         if (quantity <= 0) throw new BusinessException("Quantity must be greater than zero");
         if (idempotencyKey != null
                 && (idempotencyKey.isBlank() || idempotencyKey.length() > MAX_IDEMPOTENCY_KEY_LENGTH)) {
             throw new BusinessException("Invalid Idempotency-Key");
         }
-        TripEntity trip = createLockWait.record(() -> tripRepository.findByIdForUpdate(tripId))
+        TripEntity tripEntity = createLockWait.record(() -> tripRepository.findByIdForUpdate(tripId))
                 .orElseThrow(() -> new ResourceNotFoundException("Trip not found with id: " + tripId));
         // Look up only after taking the trip lock: a concurrent retry waits there, then sees the committed booking.
         // This runs before the status and seat checks, so a retry still succeeds once the trip is full.
         if (idempotencyKey != null) {
             var existing = bookingRepository.findByUserIdAndIdempotencyKey(userId, idempotencyKey);
-            if (existing.isPresent()) return replay(existing.get(), request);
+            if (existing.isPresent()) return replay(existing.get(), bookingRequest);
         }
-        if (trip.getStatus() != TripStatus.SCHEDULED) {
+        if (tripEntity.getStatus() != TripStatus.SCHEDULED) {
             throw new BusinessException("Trip is not available for booking");
         }
-        if (trip.getAvailableSeats() < quantity) {
+        if (tripEntity.getAvailableSeats() < quantity) {
             throw new InsufficientSeatsException("Not enough available seats");
         }
         // Flush the locked trip first. A failed booking insert rolls back this change too.
-        trip.reserveSeats(quantity);
+        tripEntity.reserveSeats(quantity);
         tripRepository.flush();
         String code = "BK-" + UUID.randomUUID().toString().replace("-", "").substring(0, 20);
-        var booking = new BookingEntity(code, userId, tripId, request.passengerName(),
-                request.passengerPhone(), quantity, trip.getPrice(), LocalDateTime.now(), idempotencyKey);
+        var bookingEntity = new BookingEntity(code, userId, tripId, bookingRequest.passengerName(),
+                bookingRequest.passengerPhone(), quantity, tripEntity.getPrice(), LocalDateTime.now(), idempotencyKey);
         try {
-            return BookingResponse.from(bookingRepository.save(booking));
+            return BookingResponse.from(bookingRepository.save(bookingEntity));
         } catch (DataIntegrityViolationException error) {
             // Same key sent for two trips at once: they lock different rows, so only the database can catch it.
             if (DatabaseConstraints.isUniqueViolation(error, IDEMPOTENCY_CONSTRAINT)) {
@@ -92,22 +92,22 @@ public class BookingService {
         }
     }
 
-    private BookingResponse replay(BookingEntity booking, BookingRequest request) {
-        if (!booking.getTripId().equals(request.tripId())
-                || booking.getQuantity() != request.quantity()
-                || !booking.getPassengerName().equals(request.passengerName())
-                || !booking.getPassengerPhone().equals(request.passengerPhone())) {
+    private BookingResponse replay(BookingEntity bookingEntity, BookingRequest bookingRequest) {
+        if (!bookingEntity.getTripId().equals(bookingRequest.tripId())
+                || bookingEntity.getQuantity() != bookingRequest.quantity()
+                || !bookingEntity.getPassengerName().equals(bookingRequest.passengerName())
+                || !bookingEntity.getPassengerPhone().equals(bookingRequest.passengerPhone())) {
             throw new IdempotencyKeyConflictException();
         }
-        return BookingResponse.from(booking);
+        return BookingResponse.from(bookingEntity);
     }
 
     @Transactional(readOnly = true)
     public BookingResponse get(Long userId, boolean admin, Long bookingId) {
-        BookingEntity booking = bookingRepository.findById(bookingId)
+        BookingEntity bookingEntity = bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found with id: " + bookingId));
-        verifyAccess(userId, admin, booking);
-        return BookingResponse.from(booking);
+        verifyAccess(userId, admin, bookingEntity);
+        return BookingResponse.from(bookingEntity);
     }
 
     @Transactional(readOnly = true)
@@ -123,27 +123,28 @@ public class BookingService {
 
     @Transactional
     public BookingResponse cancel(Long userId, boolean admin, Long bookingId) {
-        BookingEntity booking = bookingRepository.findByIdForUpdate(bookingId)
+        BookingEntity bookingEntity = bookingRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found with id: " + bookingId));
-        verifyAccess(userId, admin, booking);
-        if (booking.getStatus() == BookingStatus.CANCELLED) {
+        verifyAccess(userId, admin, bookingEntity);
+        if (bookingEntity.getStatus() == BookingStatus.CANCELLED) {
             throw new BusinessException("Booking is already cancelled");
         }
-        TripEntity trip = cancelLockWait.record(() -> tripRepository.findByIdForUpdate(booking.getTripId()))
+        TripEntity tripEntity = cancelLockWait.record(() -> tripRepository.findByIdForUpdate(bookingEntity.getTripId()))
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Trip not found with id: " + booking.getTripId()));
-        if (trip.getVehicle() == null
-                || (long) trip.getAvailableSeats() + booking.getQuantity() > trip.getVehicle().getSeatCapacity()) {
+                        "Trip not found with id: " + bookingEntity.getTripId()));
+        if (tripEntity.getVehicle() == null
+                || (long) tripEntity.getAvailableSeats() + bookingEntity.getQuantity()
+                        > tripEntity.getVehicle().getSeatCapacity()) {
             throw new BusinessException("Unable to restore available seats");
         }
-        trip.restoreSeats(booking.getQuantity());
+        tripEntity.restoreSeats(bookingEntity.getQuantity());
         tripRepository.flush();
-        booking.cancel();
-        return BookingResponse.from(booking);
+        bookingEntity.cancel();
+        return BookingResponse.from(bookingEntity);
     }
 
-    private void verifyAccess(Long userId, boolean admin, BookingEntity booking) {
-        if (!admin && !booking.getUserId().equals(userId)) {
+    private void verifyAccess(Long userId, boolean admin, BookingEntity bookingEntity) {
+        if (!admin && !bookingEntity.getUserId().equals(userId)) {
             throw new ForbiddenOperationException("You do not have access to this booking");
         }
     }

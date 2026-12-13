@@ -24,15 +24,16 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class JwtAuthenticationFilterTest {
-    private final UserRepository repository = mock(UserRepository.class);
-    private final CurrentUserLoader loader = new CurrentUserLoader(repository);
-    private final JwtService jwt = new JwtService(properties(), CLOCK);
+    private final UserRepository userRepository = mock(UserRepository.class);
+    private final CurrentUserLoader currentUserLoader = new CurrentUserLoader(userRepository);
+    private final JwtService jwtService = new JwtService(properties(), CLOCK);
     private final AtomicInteger denied = new AtomicInteger();
-    private final AuthenticationEntryPoint entryPoint = (request, response, failure) -> {
+    private final AuthenticationEntryPoint authenticationEntryPoint = (request, response, failure) -> {
         denied.incrementAndGet();
         response.setStatus(401);
     };
-    private final JwtAuthenticationFilter filter = new JwtAuthenticationFilter(jwt, loader, entryPoint);
+    private final JwtAuthenticationFilter jwtAuthenticationFilter = new JwtAuthenticationFilter(
+            jwtService, currentUserLoader, authenticationEntryPoint);
 
     @BeforeEach
     @AfterEach
@@ -40,14 +41,14 @@ class JwtAuthenticationFilterTest {
 
     @BeforeEach
     void setupUser() {
-        when(repository.findById(42L)).thenReturn(Optional.of(new UserEntity(42L, "Hoang", "hoang@example.com",
+        when(userRepository.findById(42L)).thenReturn(Optional.of(new UserEntity(42L, "Hoang", "hoang@example.com",
                 "hash-fixture", "0901234567", new RoleEntity(1L, RoleName.USER), UserStatus.ACTIVE, true)));
     }
 
     @Test
     void validMixedCaseBearerSetsIdentityWithoutCredentialsAndClearsItAfterwards() throws Exception {
-        var request = request("bEaReR " + jwt.issue(42L).value());
-        filter.doFilter(request, new MockHttpServletResponse(), (req, res) -> {
+        var request = request("bEaReR " + jwtService.issue(42L).value());
+        jwtAuthenticationFilter.doFilter(request, new MockHttpServletResponse(), (req, res) -> {
             var authentication = SecurityContextHolder.getContext().getAuthentication();
             assertThat(authentication.isAuthenticated()).isTrue();
             assertThat(authentication.getPrincipal()).isEqualTo(new AuthenticatedPrincipal(42L, "hoang@example.com", RoleName.USER));
@@ -62,51 +63,53 @@ class JwtAuthenticationFilterTest {
     void noHeaderOrNonBearerSchemePassesThroughWithoutAuthentication() throws Exception {
         for (String header : new String[] {null, "Basic abc", "Digest abc"}) {
             var called = new AtomicInteger();
-            filter.doFilter(request(header), new MockHttpServletResponse(), (req, res) -> {
+            jwtAuthenticationFilter.doFilter(request(header), new MockHttpServletResponse(), (req, res) -> {
                 called.incrementAndGet();
                 assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
             });
             assertThat(called).hasValue(1);
         }
-        verifyNoInteractions(repository);
+        verifyNoInteractions(userRepository);
     }
 
     @Test
     void malformedBearerStopsBeforeControllerAndClearsContext() throws Exception {
         for (String header : List.of("Bearer", "Bearer ", "Bearer a b", "Bearer\tabc", " Bearer abc", "Bearer bad-token")) {
             var response = new MockHttpServletResponse();
-            filter.doFilter(request(header), response, (req, res) -> { throw new AssertionError("Controller was called"); });
+            jwtAuthenticationFilter.doFilter(request(header), response, (req, res) -> { throw new AssertionError("Controller was called"); });
             assertThat(response.getStatus()).isEqualTo(401);
             assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
         }
-        verifyNoInteractions(repository);
+        verifyNoInteractions(userRepository);
     }
 
     @Test
     void duplicateAuthorizationHeadersAreRejected() throws Exception {
-        var request = request("Bearer " + jwt.issue(42L).value());
-        request.addHeader("Authorization", "Bearer " + jwt.issue(42L).value());
+        var request = request("Bearer " + jwtService.issue(42L).value());
+        request.addHeader("Authorization", "Bearer " + jwtService.issue(42L).value());
         var response = new MockHttpServletResponse();
-        filter.doFilter(request, response, (req, res) -> { throw new AssertionError("Controller was called"); });
+        jwtAuthenticationFilter.doFilter(request, response, (req, res) -> { throw new AssertionError("Controller was called"); });
         assertThat(response.getStatus()).isEqualTo(401);
-        verifyNoInteractions(repository);
+        verifyNoInteractions(userRepository);
     }
 
     @Test
     void expiredTokenIsRejectedBeforeDatabaseAccess() throws Exception {
-        var expiredFilter = new JwtAuthenticationFilter(new JwtService(properties(), Clock.fixed(NOW.plusSeconds(3600), ZoneOffset.UTC)), loader, entryPoint);
+        var expiredFilter = new JwtAuthenticationFilter(
+                new JwtService(properties(), Clock.fixed(NOW.plusSeconds(3600), ZoneOffset.UTC)),
+                currentUserLoader, authenticationEntryPoint);
         var response = new MockHttpServletResponse();
-        expiredFilter.doFilter(request("Bearer " + jwt.issue(42L).value()), response,
+        expiredFilter.doFilter(request("Bearer " + jwtService.issue(42L).value()), response,
                 (req, res) -> { throw new AssertionError("Controller was called"); });
         assertThat(response.getStatus()).isEqualTo(401);
-        verifyNoInteractions(repository);
+        verifyNoInteractions(userRepository);
     }
 
     @Test
     void missingUserBecomes401WithoutReachingController() throws Exception {
-        when(repository.findById(42L)).thenReturn(Optional.empty());
+        when(userRepository.findById(42L)).thenReturn(Optional.empty());
         var response = new MockHttpServletResponse();
-        filter.doFilter(request("Bearer " + jwt.issue(42L).value()), response,
+        jwtAuthenticationFilter.doFilter(request("Bearer " + jwtService.issue(42L).value()), response,
                 (req, res) -> { throw new AssertionError("Controller was called"); });
         assertThat(response.getStatus()).isEqualTo(401);
     }
@@ -115,19 +118,19 @@ class JwtAuthenticationFilterTest {
     void keepsExistingAuthenticationButStillRejectsAnInvalidSuppliedBearer() throws Exception {
         var existing = UsernamePasswordAuthenticationToken.authenticated("existing", null, List.of());
         SecurityContextHolder.getContext().setAuthentication(existing);
-        filter.doFilter(request("Bearer " + jwt.issue(42L).value()), new MockHttpServletResponse(),
+        jwtAuthenticationFilter.doFilter(request("Bearer " + jwtService.issue(42L).value()), new MockHttpServletResponse(),
                 (req, res) -> assertThat(SecurityContextHolder.getContext().getAuthentication()).isSameAs(existing));
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isSameAs(existing);
         var response = new MockHttpServletResponse();
-        filter.doFilter(request("Bearer invalid"), response, (req, res) -> { throw new AssertionError("Controller was called"); });
+        jwtAuthenticationFilter.doFilter(request("Bearer invalid"), response, (req, res) -> { throw new AssertionError("Controller was called"); });
         assertThat(response.getStatus()).isEqualTo(401);
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
     }
 
     @Test
     void databaseErrorsArePropagatedWithoutCallingEntryPoint() {
-        when(repository.findById(42L)).thenThrow(new IllegalStateException("database unavailable"));
-        assertThatThrownBy(() -> filter.doFilter(request("Bearer " + jwt.issue(42L).value()), new MockHttpServletResponse(),
+        when(userRepository.findById(42L)).thenThrow(new IllegalStateException("database unavailable"));
+        assertThatThrownBy(() -> jwtAuthenticationFilter.doFilter(request("Bearer " + jwtService.issue(42L).value()), new MockHttpServletResponse(),
                 (req, res) -> { throw new AssertionError("Controller was called"); }))
                 .isInstanceOf(IllegalStateException.class).hasMessage("database unavailable");
         assertThat(denied).hasValue(0);
@@ -137,7 +140,7 @@ class JwtAuthenticationFilterTest {
     void downstreamExceptionsArePropagatedAndOwnedContextIsCleared() {
         for (Exception failure : List.of(new ServletException("controller failed"),
                 new IOException("connection failed"), new IllegalStateException("downstream failed"))) {
-            assertThatThrownBy(() -> filter.doFilter(request("Bearer " + jwt.issue(42L).value()), new MockHttpServletResponse(),
+            assertThatThrownBy(() -> jwtAuthenticationFilter.doFilter(request("Bearer " + jwtService.issue(42L).value()), new MockHttpServletResponse(),
                     (req, res) -> {
                         if (failure instanceof ServletException servlet) { throw servlet; }
                         if (failure instanceof IOException io) { throw io; }
@@ -150,12 +153,12 @@ class JwtAuthenticationFilterTest {
 
     @Test
     void nestedInvocationOnTheSameRequestDoesNotAuthenticateTwice() throws Exception {
-        var request = request("Bearer " + jwt.issue(42L).value());
+        var request = request("Bearer " + jwtService.issue(42L).value());
         var response = new MockHttpServletResponse();
-        filter.doFilter(request, response, (req, res) -> filter.doFilter(req, res, (nestedReq, nestedRes) -> {
+        jwtAuthenticationFilter.doFilter(request, response, (req, res) -> jwtAuthenticationFilter.doFilter(req, res, (nestedReq, nestedRes) -> {
             assertThat(SecurityContextHolder.getContext().getAuthentication()).isNotNull();
         }));
-        verify(repository, times(1)).findById(42L);
+        verify(userRepository, times(1)).findById(42L);
     }
 
     private MockHttpServletRequest request(String header) {

@@ -14,10 +14,10 @@ public record VehicleResponse(
         LocalDateTime createdAt) {
     public record OperatorDetails(Long id, String name) {}
 
-    public static VehicleResponse from(VehicleEntity vehicle) {
-        return new VehicleResponse(vehicle.getId(),
-                new OperatorDetails(vehicle.getOperator().getId(), vehicle.getOperator().getName()),
-                vehicle.getLicensePlate(), vehicle.getVehicleType(), vehicle.getSeatCapacity(),
-                vehicle.getStatus(), vehicle.getCreatedAt());
+    public static VehicleResponse from(VehicleEntity vehicleEntity) {
+        return new VehicleResponse(vehicleEntity.getId(),
+                new OperatorDetails(vehicleEntity.getOperator().getId(), vehicleEntity.getOperator().getName()),
+                vehicleEntity.getLicensePlate(), vehicleEntity.getVehicleType(), vehicleEntity.getSeatCapacity(),
+                vehicleEntity.getStatus(), vehicleEntity.getCreatedAt());
     }
 }

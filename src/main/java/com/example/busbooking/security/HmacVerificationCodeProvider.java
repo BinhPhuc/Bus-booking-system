@@ -11,8 +11,8 @@ import java.util.HexFormat;
 import java.util.Locale;
 
 public final class HmacVerificationCodeProvider {
-    private final SecretKeySpec key;
-    private final SecureRandom random = new SecureRandom();
+    private final SecretKeySpec secretKeySpec;
+    private final SecureRandom secureRandom = new SecureRandom();
 
     public HmacVerificationCodeProvider(String base64Secret) {
         byte[] decoded;
@@ -23,11 +23,11 @@ public final class HmacVerificationCodeProvider {
         if (decoded.length < 32) {
             throw new IllegalArgumentException("EMAIL_OTP_SECRET requires at least 32 decoded bytes");
         }
-        key = new SecretKeySpec(decoded, "HmacSHA256");
+        secretKeySpec = new SecretKeySpec(decoded, "HmacSHA256");
     }
 
     public String generate() {
-        return String.format(Locale.ROOT, "%06d", random.nextInt(1_000_000));
+        return String.format(Locale.ROOT, "%06d", secureRandom.nextInt(1_000_000));
     }
 
     public boolean matches(String email, String code, String expectedDigest) {
@@ -38,7 +38,7 @@ public final class HmacVerificationCodeProvider {
     public String digest(String email, String code) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(key);
+            mac.init(secretKeySpec);
             byte[] digest = mac.doFinal((email + "\n" + code).getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest);
         } catch (GeneralSecurityException failure) {

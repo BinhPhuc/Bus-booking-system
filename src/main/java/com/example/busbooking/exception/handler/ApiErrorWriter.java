@@ -14,7 +14,7 @@ import java.util.Map;
 @Component
 @RequiredArgsConstructor
 public class ApiErrorWriter {
-    private final ObjectMapper mapper;
+    private final ObjectMapper objectMapper;
     private final Clock clock;
 
     public ErrorResponse body(String path, int status, String error, String message, Map<String, String> details) {
@@ -27,6 +27,7 @@ public class ApiErrorWriter {
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
-        response.getOutputStream().write(mapper.writeValueAsBytes(body(request.getRequestURI(), status, error, message, Map.of())));
+        response.getOutputStream().write(objectMapper.writeValueAsBytes(
+                body(request.getRequestURI(), status, error, message, Map.of())));
     }
 }

@@ -25,28 +25,28 @@ class AuthPersistenceIntegrationTest {
     private static final String EMAIL = "day1.user@example.com";
     private static final String HASH_FIXTURE = "test-only-hash-placeholder";
 
-    @Autowired private UserRepository users;
-    @Autowired private EmailVerificationService verification;
-    @Autowired private RoleRepository roles;
-    @Autowired private JdbcTemplate jdbc;
+    @Autowired private UserRepository userRepository;
+    @Autowired private EmailVerificationService emailVerificationService;
+    @Autowired private RoleRepository roleRepository;
+    @Autowired private JdbcTemplate jdbcTemplate;
 
     @BeforeEach
     @AfterEach
     void cleanFixtures() {
-        jdbc.update("DELETE FROM users WHERE email LIKE 'day1.%@example.com'");
+        jdbcTemplate.update("DELETE FROM users WHERE email LIKE 'day1.%@example.com'");
     }
 
     @Test
     void seedsTheThreeSupportedRoles() {
-        assertThat(roles.findByName(RoleName.USER)).isPresent();
-        assertThat(roles.findByName(RoleName.ADMIN)).isPresent();
-        assertThat(roles.findByName(RoleName.SUPER_ADMIN)).isPresent();
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM roles", Long.class)).isEqualTo(3L);
+        assertThat(roleRepository.findByName(RoleName.USER)).isPresent();
+        assertThat(roleRepository.findByName(RoleName.ADMIN)).isPresent();
+        assertThat(roleRepository.findByName(RoleName.SUPER_ADMIN)).isPresent();
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM roles", Long.class)).isEqualTo(3L);
     }
 
     @Test
     void savesNormalizedEmailAndLoadsRoleOutsideTheRepositoryTransaction() {
-        UserEntity saved = users.save(newUser(null, " Day1.User@Example.COM ", UserStatus.ACTIVE));
+        UserEntity saved = userRepository.save(newUser(null, " Day1.User@Example.COM ", UserStatus.ACTIVE));
         assertThat(saved.getId()).isNotNull();
         assertThat(saved.getEmail()).isEqualTo(EMAIL);
         assertThat(saved.getCreatedAt()).isNotNull();
@@ -54,18 +54,18 @@ class AuthPersistenceIntegrationTest {
         assertThat(saved.getPasswordHash()).isEqualTo(HASH_FIXTURE);
         assertThat(saved.toString()).doesNotContain(HASH_FIXTURE);
 
-        UserEntity loaded = users.findById(saved.getId()).orElseThrow();
+        UserEntity loaded = userRepository.findById(saved.getId()).orElseThrow();
         assertThat(loaded.getRole().getName()).isEqualTo(RoleName.USER);
         assertThat(loaded.getRole().getId()).isNotNull();
-        assertThat(users.findByEmail(" DAY1.USER@EXAMPLE.COM ")).isPresent();
-        assertThat(users.existsByEmail(" DAY1.USER@EXAMPLE.COM ")).isTrue();
-        assertThat(users.findByEmail("day1.missing@example.com")).isEmpty();
+        assertThat(userRepository.findByEmail(" DAY1.USER@EXAMPLE.COM ")).isPresent();
+        assertThat(userRepository.existsByEmail(" DAY1.USER@EXAMPLE.COM ")).isTrue();
+        assertThat(userRepository.findByEmail("day1.missing@example.com")).isEmpty();
     }
 
     @Test
     void rejectsDuplicateEmailAfterNormalization() {
-        users.save(newUser(null, EMAIL, UserStatus.ACTIVE));
-        assertThatThrownBy(() -> verification.register(newUser(null, " DAY1.USER@EXAMPLE.COM ", UserStatus.ACTIVE)))
+        userRepository.save(newUser(null, EMAIL, UserStatus.ACTIVE));
+        assertThatThrownBy(() -> emailVerificationService.register(newUser(null, " DAY1.USER@EXAMPLE.COM ", UserStatus.ACTIVE)))
                 .isInstanceOf(DuplicateEmailException.class)
                 .hasMessage("Email is already registered");
     }
@@ -74,7 +74,7 @@ class AuthPersistenceIntegrationTest {
     void registrationDoesNotTranslateForeignKeyFailuresIntoDuplicateEmail() {
         UserEntity invalid = new UserEntity(null, "Day One", EMAIL, HASH_FIXTURE, "0901234567",
                 new RoleEntity(-1L, RoleName.USER), UserStatus.ACTIVE, false);
-        assertThatThrownBy(() -> verification.register(invalid))
+        assertThatThrownBy(() -> emailVerificationService.register(invalid))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasStackTraceContaining("fk_users_role");
     }
@@ -82,8 +82,8 @@ class AuthPersistenceIntegrationTest {
     @Test
     void registrationDoesNotTranslateCheckFailuresIntoDuplicateEmail() {
         UserEntity invalid = new UserEntity(null, " ", EMAIL, HASH_FIXTURE, "0901234567",
-                roles.findByName(RoleName.USER).orElseThrow(), UserStatus.ACTIVE, false);
-        assertThatThrownBy(() -> verification.register(invalid))
+                roleRepository.findByName(RoleName.USER).orElseThrow(), UserStatus.ACTIVE, false);
+        assertThatThrownBy(() -> emailVerificationService.register(invalid))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasStackTraceContaining("ck_users_full_name");
     }
@@ -106,7 +106,7 @@ class AuthPersistenceIntegrationTest {
 
     @Test
     void databaseRequiresAUserName() {
-        assertThatThrownBy(() -> jdbc.update("""
+        assertThatThrownBy(() -> jdbcTemplate.update("""
                 INSERT INTO users (full_name, email, password, phone, role_id)
                 VALUES (' ', ?, ?, '0901234567', ?)
                 """, EMAIL, HASH_FIXTURE, roleId()))
@@ -116,7 +116,7 @@ class AuthPersistenceIntegrationTest {
 
     @Test
     void databaseRequiresARole() {
-        assertThatThrownBy(() -> jdbc.update("""
+        assertThatThrownBy(() -> jdbcTemplate.update("""
                 INSERT INTO users (full_name, email, password, phone)
                 VALUES ('Day One', ?, ?, '0901234567')
                 """, EMAIL, HASH_FIXTURE))
@@ -125,46 +125,46 @@ class AuthPersistenceIntegrationTest {
 
     @Test
     void databaseDefaultsNewUsersToActive() {
-        jdbc.update("""
+        jdbcTemplate.update("""
                 INSERT INTO users (full_name, email, password, phone, role_id)
                 VALUES ('Day One', ?, ?, '0901234567', ?)
                 """, EMAIL, HASH_FIXTURE, roleId());
-        assertThat(users.findByEmail(EMAIL).orElseThrow().getStatus()).isEqualTo(UserStatus.ACTIVE);
+        assertThat(userRepository.findByEmail(EMAIL).orElseThrow().getStatus()).isEqualTo(UserStatus.ACTIVE);
     }
 
     @Test
     void databaseOwnsTimestampsForDirectSqlUpdates() {
-        jdbc.update("""
+        jdbcTemplate.update("""
                 INSERT INTO users (full_name, email, password, phone, role_id, created_at, updated_at)
                 VALUES ('Day One', ?, ?, '0901234567', ?, '2020-01-01T00:00:00Z', '2020-01-01T00:00:00Z')
                 """, EMAIL, HASH_FIXTURE, roleId());
-        jdbc.update("UPDATE users SET full_name = 'Updated', created_at = CURRENT_TIMESTAMP WHERE email = ?", EMAIL);
-        UserEntity updated = users.findByEmail(EMAIL).orElseThrow();
+        jdbcTemplate.update("UPDATE users SET full_name = 'Updated', created_at = CURRENT_TIMESTAMP WHERE email = ?", EMAIL);
+        UserEntity updated = userRepository.findByEmail(EMAIL).orElseThrow();
         assertThat(updated.getCreatedAt()).isEqualTo(Instant.parse("2020-01-01T00:00:00Z"));
         assertThat(updated.getUpdatedAt()).isAfter(updated.getCreatedAt());
     }
 
     @Test
     void updatingUserPreservesCreationTimeAndPersistsStatus() {
-        UserEntity saved = users.save(newUser(null, EMAIL, UserStatus.ACTIVE));
-        UserEntity updated = users.save(newUser(saved.getId(), EMAIL, UserStatus.INACTIVE));
+        UserEntity saved = userRepository.save(newUser(null, EMAIL, UserStatus.ACTIVE));
+        UserEntity updated = userRepository.save(newUser(saved.getId(), EMAIL, UserStatus.INACTIVE));
         assertThat(updated.getCreatedAt()).isEqualTo(saved.getCreatedAt());
         assertThat(updated.getUpdatedAt()).isAfterOrEqualTo(saved.getUpdatedAt());
-        assertThat(users.findById(saved.getId()).orElseThrow().getStatus()).isEqualTo(UserStatus.INACTIVE);
+        assertThat(userRepository.findById(saved.getId()).orElseThrow().getStatus()).isEqualTo(UserStatus.INACTIVE);
     }
 
     private UserEntity newUser(Long id, String email, UserStatus status) {
-        RoleEntity role = roles.findByName(RoleName.USER).orElseThrow();
+        RoleEntity roleEntity = roleRepository.findByName(RoleName.USER).orElseThrow();
         return new UserEntity(id, "Nguyễn Văn Huy Hoàng", email, HASH_FIXTURE, "0901234567",
-                role, status, false);
+                roleEntity, status, false);
     }
 
     private Long roleId() {
-        return roles.findByName(RoleName.USER).orElseThrow().getId();
+        return roleRepository.findByName(RoleName.USER).orElseThrow().getId();
     }
 
     private void assertRejected(String email, Long roleId, String status, String constraint) {
-        assertThatThrownBy(() -> jdbc.update("""
+        assertThatThrownBy(() -> jdbcTemplate.update("""
                 INSERT INTO users (full_name, email, password, phone, role_id, status)
                 VALUES ('Day One', ?, ?, '0901234567', ?, ?)
                 """, email, HASH_FIXTURE, roleId, status))

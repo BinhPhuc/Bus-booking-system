@@ -26,87 +26,89 @@ import java.util.Locale;
 @Service
 @RequiredArgsConstructor
 public class VehicleService {
-    private final VehicleRepository vehicles;
-    private final OperatorRepository operators;
+    private final VehicleRepository vehicleRepository;
+    private final OperatorRepository operatorRepository;
 
     @Transactional(readOnly = true)
     public Page<VehicleResponse> search(String query, Long operatorId, VehicleStatus status, Pageable pageable) {
         if (operatorId != null && operatorId <= 0) {
             throw new BusinessException("operatorId must be a positive number");
         }
-        return vehicles.search(normalizeQuery(query), operatorId, status, pageable).map(VehicleResponse::from);
+        return vehicleRepository.search(normalizeQuery(query), operatorId, status, pageable).map(VehicleResponse::from);
     }
 
     @Transactional
-    public VehicleResponse create(VehicleRequest request) {
-        VehicleRequest details = normalize(request);
-        OperatorEntity operator = lockOperator(details.operatorId(), true);
-        if (vehicles.existsByLicensePlate(details.licensePlate())) {
+    public VehicleResponse create(VehicleRequest vehicleRequest) {
+        VehicleRequest details = normalize(vehicleRequest);
+        OperatorEntity operatorEntity = lockOperator(details.operatorId(), true);
+        if (vehicleRepository.existsByLicensePlate(details.licensePlate())) {
             throw new DuplicateVehicleException();
         }
-        return save(new VehicleEntity(operator, details.licensePlate(), details.vehicleType(),
+        return save(new VehicleEntity(operatorEntity, details.licensePlate(), details.vehicleType(),
                 details.seatCapacity(), VehicleStatus.ACTIVE));
     }
 
     @Transactional
-    public VehicleResponse update(Long vehicleId, VehicleRequest request) {
+    public VehicleResponse update(Long vehicleId, VehicleRequest vehicleRequest) {
         if (vehicleId == null || vehicleId <= 0) {
             throw new ResourceNotFoundException("Vehicle not found with id: " + vehicleId);
         }
-        VehicleEntity vehicle = vehicles.findByIdForUpdate(vehicleId)
+        VehicleEntity vehicleEntity = vehicleRepository.findByIdForUpdate(vehicleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Vehicle not found with id: " + vehicleId));
-        if (request == null || request.status() == null) {
+        if (vehicleRequest == null || vehicleRequest.status() == null) {
             throw new BusinessException("status is required");
         }
-        VehicleRequest details = normalize(request);
-        boolean operatorChanged = !vehicle.getOperator().getId().equals(details.operatorId());
+        VehicleRequest details = normalize(vehicleRequest);
+        boolean operatorChanged = !vehicleEntity.getOperator().getId().equals(details.operatorId());
         boolean needsActiveOperator = operatorChanged || details.status() != VehicleStatus.INACTIVE;
-        OperatorEntity operator = lockOperator(details.operatorId(), needsActiveOperator);
+        OperatorEntity operatorEntity = lockOperator(details.operatorId(), needsActiveOperator);
 
         boolean identityChanged = operatorChanged
-                || !vehicle.getLicensePlate().equals(details.licensePlate())
-                || !vehicle.getVehicleType().equals(details.vehicleType());
-        if (identityChanged && vehicles.hasAnyTrips(vehicleId)) {
+                || !vehicleEntity.getLicensePlate().equals(details.licensePlate())
+                || !vehicleEntity.getVehicleType().equals(details.vehicleType());
+        if (identityChanged && vehicleRepository.hasAnyTrips(vehicleId)) {
             throw new VehicleIdentityLockedException();
         }
-        if (vehicles.existsLicensePlateExcluding(details.licensePlate(), vehicleId)) {
+        if (vehicleRepository.existsLicensePlateExcluding(details.licensePlate(), vehicleId)) {
             throw new DuplicateVehicleException();
         }
-        boolean capacityChanged = vehicle.getSeatCapacity() != details.seatCapacity();
-        boolean leavesActive = vehicle.getStatus() == VehicleStatus.ACTIVE && details.status() != VehicleStatus.ACTIVE;
-        if ((capacityChanged || leavesActive) && vehicles.hasOperationalTrips(vehicleId)) {
+        boolean capacityChanged = vehicleEntity.getSeatCapacity() != details.seatCapacity();
+        boolean leavesActive = vehicleEntity.getStatus() == VehicleStatus.ACTIVE
+                && details.status() != VehicleStatus.ACTIVE;
+        if ((capacityChanged || leavesActive) && vehicleRepository.hasOperationalTrips(vehicleId)) {
             throw new VehicleInUseException();
         }
-        vehicle.updateDetails(operator, details.licensePlate(), details.vehicleType(),
+        vehicleEntity.updateDetails(operatorEntity, details.licensePlate(), details.vehicleType(),
                 details.seatCapacity(), details.status());
-        return save(vehicle);
+        return save(vehicleEntity);
     }
 
-    private VehicleRequest normalize(VehicleRequest request) {
-        if (request == null) throw new BusinessException("Vehicle data is required");
-        if (request.operatorId() == null || request.operatorId() <= 0) {
+    private VehicleRequest normalize(VehicleRequest vehicleRequest) {
+        if (vehicleRequest == null) throw new BusinessException("Vehicle data is required");
+        if (vehicleRequest.operatorId() == null || vehicleRequest.operatorId() <= 0) {
             throw new BusinessException("operatorId must be a positive number");
         }
-        String licensePlate = normalizeLicensePlate(request.licensePlate());
-        String vehicleType = normalizeRequired(request.vehicleType(), "vehicleType", 50);
-        if (request.seatCapacity() == null || request.seatCapacity() <= 0) {
+        String licensePlate = normalizeLicensePlate(vehicleRequest.licensePlate());
+        String vehicleType = normalizeRequired(vehicleRequest.vehicleType(), "vehicleType", 50);
+        if (vehicleRequest.seatCapacity() == null || vehicleRequest.seatCapacity() <= 0) {
             throw new BusinessException("seatCapacity must be positive");
         }
-        return new VehicleRequest(request.operatorId(), licensePlate, vehicleType, request.seatCapacity(), request.status());
+        return new VehicleRequest(vehicleRequest.operatorId(), licensePlate, vehicleType,
+                vehicleRequest.seatCapacity(), vehicleRequest.status());
     }
 
     private OperatorEntity lockOperator(Long operatorId, boolean requireActive) {
-        OperatorEntity operator = operators.findByIdForUpdate(operatorId)
+        OperatorEntity operatorEntity = operatorRepository.findByIdForUpdate(operatorId)
                 .orElseThrow(() -> new ResourceNotFoundException("Operator not found with id: " + operatorId));
-        if (requireActive && operator.getStatus() != OperatorStatus.ACTIVE) {
+        if (requireActive && operatorEntity.getStatus() != OperatorStatus.ACTIVE) {
             throw new InactiveOperatorException();
         }
-        return operator;
+        return operatorEntity;
     }
 
-    private VehicleResponse save(VehicleEntity vehicle) {
+    private VehicleResponse save(VehicleEntity vehicleEntity) {
         try {
-            return VehicleResponse.from(vehicles.saveAndFlush(vehicle));
+            return VehicleResponse.from(vehicleRepository.saveAndFlush(vehicleEntity));
         } catch (DataIntegrityViolationException error) {
             if (DatabaseConstraints.isUniqueViolation(error, "uk_vehicles_license_plate")) {
                 throw new DuplicateVehicleException();

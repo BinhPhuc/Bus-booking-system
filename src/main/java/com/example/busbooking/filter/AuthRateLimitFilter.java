@@ -20,8 +20,8 @@ public final class AuthRateLimitFilter extends OncePerRequestFilter {
                 String path = "/api/auth/" + name;
                 return new Endpoint(path, PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, path));
             }).toList();
-    private final AuthRequestRateLimiter limiter;
-    private final ApiErrorWriter errors;
+    private final AuthRequestRateLimiter authRequestRateLimiter;
+    private final ApiErrorWriter apiErrorWriter;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
@@ -29,10 +29,11 @@ public final class AuthRateLimitFilter extends OncePerRequestFilter {
         for (Endpoint endpoint : ENDPOINTS) {
             if (!endpoint.matcher().matches(request)) { continue; }
             // Only the connection's remote address is trusted, never client Forwarded/X-Forwarded-For.
-            var decision = limiter.consume(request.getRemoteAddr(), endpoint.path());
+            var decision = authRequestRateLimiter.consume(request.getRemoteAddr(), endpoint.path());
             if (!decision.allowed()) {
                 response.setHeader(HttpHeaders.RETRY_AFTER, Long.toString(decision.retryAfterSeconds()));
-                errors.write(request, response, 429, "RATE_LIMITED", "Too many requests; please try again later");
+                apiErrorWriter.write(request, response, 429, "RATE_LIMITED",
+                        "Too many requests; please try again later");
                 return;
             }
             break;

@@ -24,17 +24,17 @@ public record TripResponse(
     public record RouteDetails(String origin, String destination, int estimatedDurationMinutes) {}
     public record VehicleDetails(String vehicleType, int seatCapacity, String operatorName) {}
 
-    public static TripResponse from(TripEntity trip) {
-        var route = trip.getRoute();
-        var vehicle = trip.getVehicle();
-        var routeDetails = new RouteDetails(route.getOrigin().getName(), route.getDestination().getName(),
-                route.getEstimatedDurationMinutes());
-        var vehicleDetails = new VehicleDetails(vehicle.getVehicleType(), vehicle.getSeatCapacity(),
-                vehicle.getOperator().getName());
+    public static TripResponse from(TripEntity tripEntity) {
+        var routeEntity = tripEntity.getRoute();
+        var vehicleEntity = tripEntity.getVehicle();
+        var routeDetails = new RouteDetails(routeEntity.getOrigin().getName(), routeEntity.getDestination().getName(),
+                routeEntity.getEstimatedDurationMinutes());
+        var vehicleDetails = new VehicleDetails(vehicleEntity.getVehicleType(), vehicleEntity.getSeatCapacity(),
+                vehicleEntity.getOperator().getName());
 
-        return new TripResponse(trip.getId(), route.getId(), vehicle.getId(), routeDetails, vehicleDetails,
-                routeDetails.origin(), routeDetails.destination(), vehicleDetails.vehicleType(),
-                vehicleDetails.operatorName(), trip.getDepartureTime(), trip.getArrivalTime(),
-                trip.getPrice(), trip.getAvailableSeats(), trip.getStatus());
+        return new TripResponse(tripEntity.getId(), routeEntity.getId(), vehicleEntity.getId(), routeDetails,
+                vehicleDetails, routeDetails.origin(), routeDetails.destination(), vehicleDetails.vehicleType(),
+                vehicleDetails.operatorName(), tripEntity.getDepartureTime(), tripEntity.getArrivalTime(),
+                tripEntity.getPrice(), tripEntity.getAvailableSeats(), tripEntity.getStatus());
     }
 }

@@ -8,17 +8,17 @@ import org.springframework.cache.annotation.Cacheable;
 
 @RequiredArgsConstructor
 public class CurrentUserLoader {
-    private final UserRepository users;
+    private final UserRepository userRepository;
 
     @Cacheable(cacheNames = "principals", cacheManager = "principalRedisCacheManager",
             key = "#userId", condition = "#userId != null && #userId > 0", sync = true)
     public AuthenticatedPrincipal loadById(Long userId) {
         if (userId == null || userId <= 0) { throw new JwtAuthenticationException(); }
-        var user = users.findById(userId).orElseThrow(JwtAuthenticationException::new);
-        if (user.getStatus() != UserStatus.ACTIVE || !user.isEmailVerified()
-                || user.getRole() == null || user.getRole().getName() == null) {
+        var userEntity = userRepository.findById(userId).orElseThrow(JwtAuthenticationException::new);
+        if (userEntity.getStatus() != UserStatus.ACTIVE || !userEntity.isEmailVerified()
+                || userEntity.getRole() == null || userEntity.getRole().getName() == null) {
             throw new JwtAuthenticationException();
         }
-        return new AuthenticatedPrincipal(user.getId(), user.getEmail(), user.getRole().getName());
+        return new AuthenticatedPrincipal(userEntity.getId(), userEntity.getEmail(), userEntity.getRole().getName());
     }
 }

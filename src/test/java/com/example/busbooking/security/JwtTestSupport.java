@@ -14,11 +14,11 @@ public final class JwtTestSupport {
     private JwtTestSupport() { }
 
     public static JwtProperties properties() {
-        var properties = new JwtProperties();
-        properties.setSecret(SECRET);
-        properties.setIssuer("busbooking-test");
-        properties.setExpirationMs(3_600_000);
-        return properties;
+        var jwtProperties = new JwtProperties();
+        jwtProperties.setSecret(SECRET);
+        jwtProperties.setIssuer("busbooking-test");
+        jwtProperties.setExpirationMs(3_600_000);
+        return jwtProperties;
     }
 
     public static SecretKey key(String algorithm) {

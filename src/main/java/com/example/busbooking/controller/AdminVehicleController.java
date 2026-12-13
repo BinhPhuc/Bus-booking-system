@@ -19,7 +19,7 @@ import java.net.URI;
 @SecurityRequirement(name = "bearerAuth")
 @RequiredArgsConstructor
 public class AdminVehicleController {
-    private final VehicleService service;
+    private final VehicleService vehicleService;
 
     @GetMapping
     @Operation(summary = "List vehicles with optional text, operator and status filters")
@@ -29,19 +29,21 @@ public class AdminVehicleController {
             @RequestParam(required = false) VehicleStatus status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int limit) {
-        return PageResponse.from(service.search(q, operatorId, status, PageResponse.request(page, limit)));
+        return PageResponse.from(vehicleService.search(q, operatorId, status,
+                PageResponse.request(page, limit)));
     }
 
     @PostMapping
     @Operation(summary = "Create an active vehicle")
-    public ResponseEntity<VehicleResponse> create(@Valid @RequestBody CreateVehicleRequest request) {
-        VehicleResponse response = service.create(request.toVehicleRequest());
-        return ResponseEntity.created(URI.create("/api/admin/vehicles/" + response.id())).body(response);
+    public ResponseEntity<VehicleResponse> create(@Valid @RequestBody CreateVehicleRequest createVehicleRequest) {
+        VehicleResponse vehicleResponse = vehicleService.create(createVehicleRequest.toVehicleRequest());
+        return ResponseEntity.created(URI.create("/api/admin/vehicles/" + vehicleResponse.id()))
+                .body(vehicleResponse);
     }
 
     @PutMapping("/{vehicleId}")
     @Operation(summary = "Replace vehicle details and lifecycle status")
-    public VehicleResponse update(@PathVariable Long vehicleId, @Valid @RequestBody VehicleRequest request) {
-        return service.update(vehicleId, request);
+    public VehicleResponse update(@PathVariable Long vehicleId, @Valid @RequestBody VehicleRequest vehicleRequest) {
+        return vehicleService.update(vehicleId, vehicleRequest);
     }
 }

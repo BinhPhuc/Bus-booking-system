@@ -13,25 +13,25 @@ import java.time.temporal.ChronoUnit;
 import java.util.Date;
 
 public final class JwtService {
-    private final SecretKey key;
+    private final SecretKey secretKey;
     private final long ttlSeconds;
     private final String issuer;
     private final Clock clock;
-    private final JwtParser parser;
+    private final JwtParser jwtParser;
 
-    public JwtService(JwtProperties properties, Clock clock) {
-        this.key = properties.validatedSigningKey();
-        this.ttlSeconds = properties.getExpirationMs() / 1000;
-        this.issuer = properties.getIssuer();
+    public JwtService(JwtProperties jwtProperties, Clock clock) {
+        this.secretKey = jwtProperties.validatedSigningKey();
+        this.ttlSeconds = jwtProperties.getExpirationMs() / 1000;
+        this.issuer = jwtProperties.getIssuer();
         this.clock = clock;
-        var builder = Jwts.parser();
-        var algorithms = builder.sig();
+        var jwtParserBuilder = Jwts.parser();
+        var algorithms = jwtParserBuilder.sig();
         // JJWT 0.12.6 rejects an empty registry immediately; retain HS256 while removing others.
         Jwts.SIG.get().values().stream()
                 .filter(algorithm -> !"HS256".equals(algorithm.getId()))
                 .forEach(algorithms::remove);
-        this.parser = builder
-                .verifyWith(key)
+        this.jwtParser = jwtParserBuilder
+                .verifyWith(secretKey)
                 .requireIssuer(issuer)
                 .clock(() -> Date.from(clock.instant()))
                 .clockSkewSeconds(0)
@@ -48,7 +48,7 @@ public final class JwtService {
                 .issuer(issuer)
                 .issuedAt(Date.from(issuedAt))
                 .expiration(Date.from(issuedAt.plusSeconds(ttlSeconds)))
-                .signWith(key, Jwts.SIG.HS256)
+                .signWith(secretKey, Jwts.SIG.HS256)
                 .compact();
         return new IssuedToken(token, ttlSeconds);
     }
@@ -58,7 +58,7 @@ public final class JwtService {
             throw new JwtAuthenticationException();
         }
         try {
-            Claims claims = parser.parseSignedClaims(token).getPayload();
+            Claims claims = jwtParser.parseSignedClaims(token).getPayload();
             String subject = claims.getSubject();
             Date issuedAt = claims.getIssuedAt();
             Date expiresAt = claims.getExpiration();

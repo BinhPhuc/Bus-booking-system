@@ -9,10 +9,10 @@ import java.util.Optional;
 @Repository
 @RequiredArgsConstructor
 public class RoleManagementRepository {
-    private final JdbcTemplate jdbc;
+    private final JdbcTemplate jdbcTemplate;
 
     public Optional<Account> lockAccount(Long id) {
-        return jdbc.query("""
+        return jdbcTemplate.query("""
                 SELECT u.status, u.email_verified, r.name
                 FROM users u JOIN roles r ON r.id = u.role_id
                 WHERE u.id = ? FOR UPDATE OF u
@@ -22,7 +22,7 @@ public class RoleManagementRepository {
     }
 
     public int updateRole(Long userId, RoleName role) {
-        return jdbc.update("""
+        return jdbcTemplate.update("""
                 UPDATE users SET role_id = r.id FROM roles r
                 WHERE users.id = ? AND r.name = ?
                 """, userId, role.name());

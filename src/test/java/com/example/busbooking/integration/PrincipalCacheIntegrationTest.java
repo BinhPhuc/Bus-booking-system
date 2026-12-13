@@ -34,12 +34,12 @@ import static org.awaitility.Awaitility.await;
 class PrincipalCacheIntegrationTest {
     private static final String KEY_PREFIX = "busbooking:auth:principal:v2:";
 
-    @Autowired CurrentUserLoader loader;
-    @Autowired @Qualifier("principalRedisCacheManager") CacheManager caches;
-    @Autowired RoleManagementService roleChanges;
-    @Autowired JdbcTemplate jdbc;
-    @Autowired StringRedisTemplate redis;
-    @Autowired TransactionTemplate transactions;
+    @Autowired CurrentUserLoader currentUserLoader;
+    @Autowired @Qualifier("principalRedisCacheManager") CacheManager cacheManager;
+    @Autowired RoleManagementService roleManagementService;
+    @Autowired JdbcTemplate jdbcTemplate;
+    @Autowired StringRedisTemplate stringRedisTemplate;
+    @Autowired TransactionTemplate transactionTemplate;
     String suffix;
     Long root;
     Long user;
@@ -51,80 +51,80 @@ class PrincipalCacheIntegrationTest {
     }
 
     @AfterEach void cleanup() {
-        jdbc.update("DELETE FROM users WHERE id IN (?, ?)", root, user);
-        redis.delete(List.of(KEY_PREFIX + root, KEY_PREFIX + user));
+        jdbcTemplate.update("DELETE FROM users WHERE id IN (?, ?)", root, user);
+        stringRedisTemplate.delete(List.of(KEY_PREFIX + root, KEY_PREFIX + user));
     }
 
     @Test void identityIsReusedFromRedisUntilItExpires() {
-        assertThat(loader.loadById(user).role()).isEqualTo(RoleName.USER);
-        jdbc.update("UPDATE users SET role_id = (SELECT id FROM roles WHERE name = 'ADMIN') WHERE id = ?", user);
+        assertThat(currentUserLoader.loadById(user).role()).isEqualTo(RoleName.USER);
+        jdbcTemplate.update("UPDATE users SET role_id = (SELECT id FROM roles WHERE name = 'ADMIN') WHERE id = ?", user);
 
-        AuthenticatedPrincipal cached = loader.loadById(user);
+        AuthenticatedPrincipal cached = currentUserLoader.loadById(user);
         assertThat(cached.role()).isEqualTo(RoleName.USER);
         assertThat(cached.userId()).isEqualTo(user);
         assertThat(cached.email()).isEqualTo("user" + suffix + "@principal-cache.test");
-        assertThat(redis.getExpire(KEY_PREFIX + user, TimeUnit.SECONDS)).isBetween(1L, 60L);
+        assertThat(stringRedisTemplate.getExpire(KEY_PREFIX + user, TimeUnit.SECONDS)).isBetween(1L, 60L);
 
-        redis.expire(KEY_PREFIX + user, Duration.ZERO);
-        assertThat(loader.loadById(user).role()).isEqualTo(RoleName.ADMIN);
+        stringRedisTemplate.expire(KEY_PREFIX + user, Duration.ZERO);
+        assertThat(currentUserLoader.loadById(user).role()).isEqualTo(RoleName.ADMIN);
     }
 
     @Test void roleChangeIsVisibleOnTheNextRequest() {
-        assertThat(loader.loadById(user).role()).isEqualTo(RoleName.USER);
-        roleChanges.changeRole(root, user, RoleName.ADMIN);
-        assertThat(loader.loadById(user).role()).isEqualTo(RoleName.ADMIN);
-        roleChanges.changeRole(root, user, RoleName.USER);
-        assertThat(loader.loadById(user).role()).isEqualTo(RoleName.USER);
+        assertThat(currentUserLoader.loadById(user).role()).isEqualTo(RoleName.USER);
+        roleManagementService.changeRole(root, user, RoleName.ADMIN);
+        assertThat(currentUserLoader.loadById(user).role()).isEqualTo(RoleName.ADMIN);
+        roleManagementService.changeRole(root, user, RoleName.USER);
+        assertThat(currentUserLoader.loadById(user).role()).isEqualTo(RoleName.USER);
     }
 
     @Test void rolledBackRoleChangeLeavesCachedPrincipalIntact() {
-        loader.loadById(user);
+        currentUserLoader.loadById(user);
         String key = KEY_PREFIX + user;
-        String original = redis.opsForValue().get(key);
+        String original = stringRedisTemplate.opsForValue().get(key);
         assertThat(original).isNotNull();
 
-        transactions.executeWithoutResult(transaction -> {
-            roleChanges.changeRole(root, user, RoleName.ADMIN);
-            assertThat(redis.opsForValue().get(key)).isEqualTo(original);
+        transactionTemplate.executeWithoutResult(transaction -> {
+            roleManagementService.changeRole(root, user, RoleName.ADMIN);
+            assertThat(stringRedisTemplate.opsForValue().get(key)).isEqualTo(original);
             transaction.setRollbackOnly();
         });
-        assertThat(redis.opsForValue().get(key)).isEqualTo(original);
+        assertThat(stringRedisTemplate.opsForValue().get(key)).isEqualTo(original);
     }
 
     @Test void rejectedAccountIsNeverCached() {
-        jdbc.update("UPDATE users SET status = 'INACTIVE' WHERE id = ?", user);
-        assertThatThrownBy(() -> loader.loadById(user)).isInstanceOf(JwtAuthenticationException.class);
-        assertThat(redis.hasKey(KEY_PREFIX + user)).isFalse();
-        jdbc.update("UPDATE users SET status = 'ACTIVE' WHERE id = ?", user);
-        assertThat(loader.loadById(user).role()).isEqualTo(RoleName.USER);
+        jdbcTemplate.update("UPDATE users SET status = 'INACTIVE' WHERE id = ?", user);
+        assertThatThrownBy(() -> currentUserLoader.loadById(user)).isInstanceOf(JwtAuthenticationException.class);
+        assertThat(stringRedisTemplate.hasKey(KEY_PREFIX + user)).isFalse();
+        jdbcTemplate.update("UPDATE users SET status = 'ACTIVE' WHERE id = ?", user);
+        assertThat(currentUserLoader.loadById(user).role()).isEqualTo(RoleName.USER);
     }
 
     @Test void evictionPreventsAnOlderReadFromRestoringTheCache() throws Exception {
-        roleChanges.changeRole(root, user, RoleName.ADMIN);
+        roleManagementService.changeRole(root, user, RoleName.ADMIN);
         var stale = new AuthenticatedPrincipal(user, "stale@principal-cache.test", RoleName.ADMIN);
-        var cache = caches.getCache("principals");
+        var cache = cacheManager.getCache("principals");
         var loading = new CountDownLatch(1);
         try (var pool = Executors.newSingleThreadExecutor()) {
             var reader = pool.submit(() -> cache.get(user, () -> {
                 loading.countDown();
                 // Finish the old read only once the demotion has committed.
                 await().atMost(5, TimeUnit.SECONDS).untilAsserted(() ->
-                        assertThat(jdbc.queryForObject("""
+                        assertThat(jdbcTemplate.queryForObject("""
                                 SELECT r.name FROM users u JOIN roles r ON u.role_id = r.id WHERE u.id = ?
                                 """, String.class, user)).isEqualTo("USER"));
                 return stale;
             }));
             assertThat(loading.await(5, TimeUnit.SECONDS)).isTrue();
             // Another account must still be able to authenticate during this cache miss.
-            assertThat(loader.loadById(root).role()).isEqualTo(RoleName.SUPER_ADMIN);
-            roleChanges.changeRole(root, user, RoleName.USER);
+            assertThat(currentUserLoader.loadById(root).role()).isEqualTo(RoleName.SUPER_ADMIN);
+            roleManagementService.changeRole(root, user, RoleName.USER);
             assertThat(reader.get(5, TimeUnit.SECONDS)).isEqualTo(stale);
-            assertThat(loader.loadById(user).role()).isEqualTo(RoleName.USER);
+            assertThat(currentUserLoader.loadById(user).role()).isEqualTo(RoleName.USER);
         }
     }
 
     private Long insertUser(String role, String prefix) {
-        return jdbc.queryForObject("""
+        return jdbcTemplate.queryForObject("""
                 INSERT INTO users(full_name,email,password,phone,role_id,status,email_verified)
                 VALUES ('Test', ?, 'test-hash', '0901234567',
                         (SELECT id FROM roles WHERE name = ?), 'ACTIVE', true) RETURNING id

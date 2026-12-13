@@ -48,35 +48,35 @@ class BookingControllerTest {
 
     @Test
     void create_withAuthenticatedUser_shouldReturn201() {
-        BookingRequest request = new BookingRequest(15L, "Nguyen Van A", "0901234567", 2);
-        BookingResponse booking = booking(100L, BookingStatus.CONFIRMED);
-        Authentication auth = authentication("7", "ROLE_USER");
+        BookingRequest bookingRequest = new BookingRequest(15L, "Nguyen Van A", "0901234567", 2);
+        BookingResponse bookingResponse = booking(100L, BookingStatus.CONFIRMED);
+        Authentication authentication = authentication("7", "ROLE_USER");
 
-        when(bookingService.create(7L, request, null))
-                .thenReturn(booking);
+        when(bookingService.create(7L, bookingRequest, null))
+                .thenReturn(bookingResponse);
 
-        ResponseEntity<BookingResponse> result = bookingController.create(request, null, auth);
+        ResponseEntity<BookingResponse> result = bookingController.create(bookingRequest, null, authentication);
 
         assertEquals(HttpStatus.CREATED, result.getStatusCode());
-        assertEquals(booking, result.getBody());
-        verify(bookingService).create(7L, request, null);
+        assertEquals(bookingResponse, result.getBody());
+        verify(bookingService).create(7L, bookingRequest, null);
     }
 
     @Test
     void get_asOwner_shouldReturnBooking() {
-        BookingResponse booking = booking(100L, BookingStatus.CONFIRMED);
-        when(bookingService.get(7L, false, 100L)).thenReturn(booking);
+        BookingResponse expectedBookingResponse = booking(100L, BookingStatus.CONFIRMED);
+        when(bookingService.get(7L, false, 100L)).thenReturn(expectedBookingResponse);
 
-        BookingResponse result = bookingController.get(100L, authentication("7", "ROLE_USER"));
+        BookingResponse actualBookingResponse = bookingController.get(100L, authentication("7", "ROLE_USER"));
 
-        assertEquals(100L, result.id());
+        assertEquals(100L, actualBookingResponse.id());
         verify(bookingService).get(7L, false, 100L);
     }
 
     @Test
     void get_asAdmin_shouldPassAdminFlag() {
-        BookingResponse booking = booking(100L, BookingStatus.CONFIRMED);
-        when(bookingService.get(1L, true, 100L)).thenReturn(booking);
+        BookingResponse bookingResponse = booking(100L, BookingStatus.CONFIRMED);
+        when(bookingService.get(1L, true, 100L)).thenReturn(bookingResponse);
 
         bookingController.get(100L, authentication("1", "ROLE_ADMIN"));
 
@@ -88,10 +88,10 @@ class BookingControllerTest {
         BookingResponse cancelled = booking(100L, BookingStatus.CANCELLED);
         when(bookingService.cancel(7L, false, 100L)).thenReturn(cancelled);
 
-        BookingResponse result = bookingController.cancel(100L, authentication("7", "ROLE_USER"));
+        BookingResponse bookingResponse = bookingController.cancel(100L, authentication("7", "ROLE_USER"));
 
-        assertEquals(100L, result.id());
-        assertEquals(BookingStatus.CANCELLED, result.status());
+        assertEquals(100L, bookingResponse.id());
+        assertEquals(BookingStatus.CANCELLED, bookingResponse.status());
         verify(bookingService).cancel(7L, false, 100L);
     }
 
@@ -122,13 +122,13 @@ class BookingControllerTest {
 
     @Test
     void create_withUnauthenticatedPrincipal_shouldThrowForbiddenOperationException() {
-        Authentication auth = mock(Authentication.class);
-        when(auth.isAuthenticated()).thenReturn(false);
-        BookingRequest request = mock(BookingRequest.class);
+        Authentication authentication = mock(Authentication.class);
+        when(authentication.isAuthenticated()).thenReturn(false);
+        BookingRequest bookingRequest = mock(BookingRequest.class);
 
         ForbiddenOperationException exception = assertThrows(
                 ForbiddenOperationException.class,
-                () -> bookingController.create(request, null, auth)
+                () -> bookingController.create(bookingRequest, null, authentication)
         );
 
         assertEquals("Authentication is required", exception.getMessage());
@@ -137,11 +137,11 @@ class BookingControllerTest {
 
     @Test
     void cancel_withNonNumericPrincipal_shouldThrowForbiddenOperationException() {
-        Authentication auth = authentication("not-a-number", "ROLE_USER");
+        Authentication authentication = authentication("not-a-number", "ROLE_USER");
 
         ForbiddenOperationException exception = assertThrows(
                 ForbiddenOperationException.class,
-                () -> bookingController.cancel(100L, auth)
+                () -> bookingController.cancel(100L, authentication)
         );
 
         assertEquals("Authenticated principal must contain a numeric user id", exception.getMessage());

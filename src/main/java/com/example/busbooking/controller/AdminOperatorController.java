@@ -19,7 +19,7 @@ import java.net.URI;
 @SecurityRequirement(name = "bearerAuth")
 @RequiredArgsConstructor
 public class AdminOperatorController {
-    private final OperatorService service;
+    private final OperatorService operatorService;
 
     @GetMapping
     @Operation(summary = "List bus operators with optional text and status filters")
@@ -28,20 +28,22 @@ public class AdminOperatorController {
             @RequestParam(required = false) OperatorStatus status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int limit) {
-        return PageResponse.from(service.search(q, status, PageResponse.request(page, limit)));
+        return PageResponse.from(operatorService.search(q, status,
+                PageResponse.request(page, limit)));
     }
 
     @PostMapping
     @Operation(summary = "Create an active bus operator")
-    public ResponseEntity<OperatorResponse> create(@Valid @RequestBody CreateOperatorRequest request) {
-        OperatorResponse response = service.create(request.toOperatorRequest());
-        return ResponseEntity.created(URI.create("/api/admin/operators/" + response.id())).body(response);
+    public ResponseEntity<OperatorResponse> create(@Valid @RequestBody CreateOperatorRequest createOperatorRequest) {
+        OperatorResponse operatorResponse = operatorService.create(createOperatorRequest.toOperatorRequest());
+        return ResponseEntity.created(URI.create("/api/admin/operators/" + operatorResponse.id()))
+                .body(operatorResponse);
     }
 
     @PutMapping("/{operatorId}")
     @Operation(summary = "Replace a bus operator")
     public OperatorResponse update(@PathVariable Long operatorId,
-                                   @Valid @RequestBody OperatorRequest request) {
-        return service.update(operatorId, request);
+                                   @Valid @RequestBody OperatorRequest operatorRequest) {
+        return operatorService.update(operatorId, operatorRequest);
     }
 }

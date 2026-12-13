@@ -21,5 +21,6 @@ import org.springframework.http.ResponseEntity;
 public interface RoleManagementApi {
 
     @Operation(summary = "SUPER_ADMIN only: assign USER or ADMIN; never change the super admin")
-    ResponseEntity<UserResponse> changeRole(AuthenticatedPrincipal principal, Long userId, ChangeRoleRequest request);
+    ResponseEntity<UserResponse> changeRole(AuthenticatedPrincipal authenticatedPrincipal,
+                                            Long userId, ChangeRoleRequest changeRoleRequest);
 }

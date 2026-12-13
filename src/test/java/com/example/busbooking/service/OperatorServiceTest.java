@@ -28,82 +28,82 @@ import static org.mockito.Mockito.*;
 class OperatorServiceTest {
 
     private static final PageRequest PAGE = PageRequest.of(1, 10);
-    @Mock OperatorRepository operators;
-    OperatorService service;
+    @Mock OperatorRepository operatorRepository;
+    OperatorService operatorService;
 
     @BeforeEach void setUp() {
-        service = new OperatorService(operators);
+        operatorService = new OperatorService(operatorRepository);
     }
 
     @Test void createNormalizesFieldsAndAlwaysUsesActiveStatus() {
-        when(operators.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(operatorRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        OperatorResponse result = service.create(new OperatorRequest("  Nhà   xe A ", "  Hà   Nội ",
+        OperatorResponse operatorResponse = operatorService.create(new OperatorRequest("  Nhà   xe A ", "  Hà   Nội ",
                 "+84901234567", " CONTACT@EXAMPLE.COM ", OperatorStatus.INACTIVE));
 
-        assertThat(result.name()).isEqualTo("Nhà xe A");
-        assertThat(result.address()).isEqualTo("Hà Nội");
-        assertThat(result.phone()).isEqualTo("0901234567");
-        assertThat(result.email()).isEqualTo("contact@example.com");
-        assertThat(result.status()).isEqualTo(OperatorStatus.ACTIVE);
+        assertThat(operatorResponse.name()).isEqualTo("Nhà xe A");
+        assertThat(operatorResponse.address()).isEqualTo("Hà Nội");
+        assertThat(operatorResponse.phone()).isEqualTo("0901234567");
+        assertThat(operatorResponse.email()).isEqualTo("contact@example.com");
+        assertThat(operatorResponse.status()).isEqualTo(OperatorStatus.ACTIVE);
     }
 
     @Test void createRejectsDuplicateNameOrEmail() {
-        when(operators.existsByNameIgnoreCase("Operator")).thenReturn(true);
-        assertThatThrownBy(() -> service.create(request("Operator", OperatorStatus.ACTIVE)))
+        when(operatorRepository.existsByNameIgnoreCase("Operator")).thenReturn(true);
+        assertThatThrownBy(() -> operatorService.create(request("Operator", OperatorStatus.ACTIVE)))
                 .isInstanceOf(DuplicateOperatorException.class);
-        verify(operators, never()).saveAndFlush(any());
+        verify(operatorRepository, never()).saveAndFlush(any());
     }
 
     @Test void deactivationIsBlockedWhenOperationalDependenciesExist() {
         OperatorEntity current = current(OperatorStatus.ACTIVE);
-        when(operators.findByIdForUpdate(7L)).thenReturn(Optional.of(current));
-        when(operators.hasOperationalDependencies(7L)).thenReturn(true);
+        when(operatorRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(current));
+        when(operatorRepository.hasOperationalDependencies(7L)).thenReturn(true);
 
-        assertThatThrownBy(() -> service.update(7L, request("Operator", OperatorStatus.INACTIVE)))
+        assertThatThrownBy(() -> operatorService.update(7L, request("Operator", OperatorStatus.INACTIVE)))
                 .isInstanceOf(OperatorInUseException.class);
-        verify(operators, never()).saveAndFlush(any());
+        verify(operatorRepository, never()).saveAndFlush(any());
     }
 
     @Test void ordinaryUpdateDoesNotCheckOperationalDependencies() {
-        when(operators.findByIdForUpdate(7L)).thenReturn(Optional.of(current(OperatorStatus.ACTIVE)));
-        when(operators.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(operatorRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(current(OperatorStatus.ACTIVE)));
+        when(operatorRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        OperatorResponse result = service.update(7L, request("Renamed", OperatorStatus.ACTIVE));
+        OperatorResponse operatorResponse = operatorService.update(7L, request("Renamed", OperatorStatus.ACTIVE));
 
-        verify(operators, never()).hasOperationalDependencies(anyLong());
-        verify(operators).existsNameExcluding("Renamed", 7L);
-        verify(operators).existsEmailExcluding("contact@example.com", 7L);
-        assertThat(result.name()).isEqualTo("Renamed");
-        assertThat(result.createdAt()).isEqualTo(LocalDateTime.of(2026, 10, 24, 10, 0));
+        verify(operatorRepository, never()).hasOperationalDependencies(anyLong());
+        verify(operatorRepository).existsNameExcluding("Renamed", 7L);
+        verify(operatorRepository).existsEmailExcluding("contact@example.com", 7L);
+        assertThat(operatorResponse.name()).isEqualTo("Renamed");
+        assertThat(operatorResponse.createdAt()).isEqualTo(LocalDateTime.of(2026, 10, 24, 10, 0));
     }
 
     @Test void updateRejectsMissingOperatorAndMissingStatus() {
-        when(operators.findByIdForUpdate(99L)).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> service.update(99L, request("Operator", OperatorStatus.ACTIVE)))
+        when(operatorRepository.findByIdForUpdate(99L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> operatorService.update(99L, request("Operator", OperatorStatus.ACTIVE)))
                 .isInstanceOf(ResourceNotFoundException.class);
 
-        when(operators.findByIdForUpdate(7L)).thenReturn(Optional.of(current(OperatorStatus.ACTIVE)));
-        assertThatThrownBy(() -> service.update(7L, request("Operator", null)))
+        when(operatorRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(current(OperatorStatus.ACTIVE)));
+        assertThatThrownBy(() -> operatorService.update(7L, request("Operator", null)))
                 .isInstanceOf(InvalidOperatorInputException.class);
     }
 
     @Test void validationRejectsInvalidContactAndOversizedQuery() {
-        assertThatThrownBy(() -> service.create(new OperatorRequest("Operator", "Address",
+        assertThatThrownBy(() -> operatorService.create(new OperatorRequest("Operator", "Address",
                 "+14155552671", "contact@example.com", null))).isInstanceOf(InvalidOperatorInputException.class);
-        assertThatThrownBy(() -> service.create(new OperatorRequest("Operator", "Address",
+        assertThatThrownBy(() -> operatorService.create(new OperatorRequest("Operator", "Address",
                 "0901234567", "invalid", null))).isInstanceOf(InvalidOperatorInputException.class);
-        assertThatThrownBy(() -> service.search("x".repeat(101), null, PAGE))
+        assertThatThrownBy(() -> operatorService.search("x".repeat(101), null, PAGE))
                 .isInstanceOf(InvalidOperatorInputException.class);
     }
 
     @Test void searchNormalizesBlankAndWhitespace() {
-        when(operators.search("", "ACTIVE", PAGE)).thenReturn(Page.empty(PAGE));
-        when(operators.search("nhà xe", "", PAGE)).thenReturn(Page.empty(PAGE));
-        service.search("   ", OperatorStatus.ACTIVE, PAGE);
-        service.search("  nhà   xe ", null, PAGE);
-        verify(operators).search("", "ACTIVE", PAGE);
-        verify(operators).search("nhà xe", "", PAGE);
+        when(operatorRepository.search("", "ACTIVE", PAGE)).thenReturn(Page.empty(PAGE));
+        when(operatorRepository.search("nhà xe", "", PAGE)).thenReturn(Page.empty(PAGE));
+        operatorService.search("   ", OperatorStatus.ACTIVE, PAGE);
+        operatorService.search("  nhà   xe ", null, PAGE);
+        verify(operatorRepository).search("", "ACTIVE", PAGE);
+        verify(operatorRepository).search("nhà xe", "", PAGE);
     }
 
     private OperatorRequest request(String name, OperatorStatus status) {
@@ -111,9 +111,9 @@ class OperatorServiceTest {
     }
 
     private OperatorEntity current(OperatorStatus status) {
-        OperatorEntity operator = new OperatorEntity("Operator", "Address", "0901234567", "contact@example.com", status);
-        ReflectionTestUtils.setField(operator, "id", 7L);
-        ReflectionTestUtils.setField(operator, "createdAt", LocalDateTime.of(2026, 10, 24, 10, 0));
-        return operator;
+        OperatorEntity operatorEntity = new OperatorEntity("Operator", "Address", "0901234567", "contact@example.com", status);
+        ReflectionTestUtils.setField(operatorEntity, "id", 7L);
+        ReflectionTestUtils.setField(operatorEntity, "createdAt", LocalDateTime.of(2026, 10, 24, 10, 0));
+        return operatorEntity;
     }
 }

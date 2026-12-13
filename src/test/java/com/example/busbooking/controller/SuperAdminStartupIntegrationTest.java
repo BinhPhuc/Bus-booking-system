@@ -31,35 +31,35 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
 class SuperAdminStartupIntegrationTest {
-    @Autowired UserRepository users;
-    @Autowired MockMvc mvc;
-    @Autowired ObjectMapper json;
-    @Autowired JdbcTemplate jdbc;
-    @Autowired com.example.busbooking.service.EmailOutboxDispatcher outbox;
-    @MockitoBean SmtpEmailVerificationSender sender;
+    @Autowired UserRepository userRepository;
+    @Autowired MockMvc mockMvc;
+    @Autowired ObjectMapper objectMapper;
+    @Autowired JdbcTemplate jdbcTemplate;
+    @Autowired com.example.busbooking.service.EmailOutboxDispatcher emailOutboxDispatcher;
+    @MockitoBean SmtpEmailVerificationSender smtpEmailVerificationSender;
 
     @AfterEach
-    void cleanup() { jdbc.update("DELETE FROM users WHERE email = 'startup.phase4.root@example.com'"); }
+    void cleanup() { jdbcTemplate.update("DELETE FROM users WHERE email = 'startup.phase4.root@example.com'"); }
 
     @Test
     void explicitStartupCreatesTheOnlyRootAndStillRequiresTheEmailOtp() throws Exception {
-        var root = users.findByRoleName(RoleName.SUPER_ADMIN).orElseThrow();
+        var root = userRepository.findByRoleName(RoleName.SUPER_ADMIN).orElseThrow();
         assertThat(root.getEmail()).isEqualTo("startup.phase4.root@example.com");
         assertThat(root.getRole().getName()).isEqualTo(RoleName.SUPER_ADMIN);
         assertThat(root.isEmailVerified()).isFalse();
-        outbox.dispatchDue();
+        emailOutboxDispatcher.dispatchDue();
         var code = ArgumentCaptor.forClass(String.class);
-        verify(sender).send(eq(root.getEmail()), code.capture(), any());
-        byte[] login = json.writeValueAsBytes(Map.of("email", root.getEmail(), "password", "StartupPassword123"));
-        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(login))
+        verify(smtpEmailVerificationSender).send(eq(root.getEmail()), code.capture(), any());
+        byte[] login = objectMapper.writeValueAsBytes(Map.of("email", root.getEmail(), "password", "StartupPassword123"));
+        mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(login))
                 .andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsBytes(Map.of("email", root.getEmail(), "code", code.getValue()))))
+        mockMvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsBytes(Map.of("email", root.getEmail(), "code", code.getValue()))))
                 .andExpect(status().isNoContent());
-        var response = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(login))
+        var response = mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(login))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.user.role").value("SUPER_ADMIN")).andReturn();
-        String token = json.readTree(response.getResponse().getContentAsString()).get("token").asString();
-        mvc.perform(get("/api/users/me").header("Authorization", "Bearer " + token))
+        String token = objectMapper.readTree(response.getResponse().getContentAsString()).get("token").asString();
+        mockMvc.perform(get("/api/users/me").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("SUPER_ADMIN"));
     }
 }

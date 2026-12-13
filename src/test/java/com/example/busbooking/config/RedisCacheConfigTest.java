@@ -34,67 +34,67 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
 class RedisCacheConfigTest {
-    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+    private final ApplicationContextRunner applicationContextRunner = new ApplicationContextRunner()
             .withInitializer(context -> context.getBeanFactory().setConversionService(new ApplicationConversionService()))
             .withUserConfiguration(RedisCacheConfig.class)
             .withBean(JsonMapper.class, JsonMapper::shared);
 
     @Test void zeroTtlBypassesRedis() {
-        var redis = mock(RedisConnectionFactory.class);
-        var users = mock(UserRepository.class);
-        var user = new UserEntity(42L, "User", "user@example.com", "hash", "0901234567",
+        var redisConnectionFactory = mock(RedisConnectionFactory.class);
+        var userRepository = mock(UserRepository.class);
+        var userEntity = new UserEntity(42L, "User", "user@example.com", "hash", "0901234567",
                 new RoleEntity(1L, RoleName.USER), UserStatus.ACTIVE, true);
-        when(users.findById(42L)).thenReturn(Optional.of(user));
-        runner.withUserConfiguration(CurrentUserLoader.class)
+        when(userRepository.findById(42L)).thenReturn(Optional.of(userEntity));
+        applicationContextRunner.withUserConfiguration(CurrentUserLoader.class)
                 .withPropertyValues("auth.principal-cache.ttl=0")
-                .withBean(RedisConnectionFactory.class, () -> redis)
-                .withBean(UserRepository.class, () -> users)
+                .withBean(RedisConnectionFactory.class, () -> redisConnectionFactory)
+                .withBean(UserRepository.class, () -> userRepository)
                 .run(context -> {
-                    var loader = context.getBean(CurrentUserLoader.class);
-                    loader.loadById(42L);
-                    loader.loadById(42L);
-                    verify(users, times(2)).findById(42L);
-                    verify(redis, never()).getConnection();
+                    var currentUserLoader = context.getBean(CurrentUserLoader.class);
+                    currentUserLoader.loadById(42L);
+                    currentUserLoader.loadById(42L);
+                    verify(userRepository, times(2)).findById(42L);
+                    verify(redisConnectionFactory, never()).getConnection();
                 });
     }
 
     @Test void unavailableRedisStillChecksAccountEligibilityInTheDatabase() {
-        var redis = mock(RedisConnectionFactory.class);
-        when(redis.getConnection()).thenThrow(new RedisConnectionFailureException("offline"));
-        var users = mock(UserRepository.class);
-        var role = new RoleEntity(1L, RoleName.USER);
-        when(users.findById(42L)).thenReturn(Optional.of(new UserEntity(42L, "User", "user@example.com",
-                "hash", "0901234567", role, UserStatus.ACTIVE, true)))
+        var redisConnectionFactory = mock(RedisConnectionFactory.class);
+        when(redisConnectionFactory.getConnection()).thenThrow(new RedisConnectionFailureException("offline"));
+        var userRepository = mock(UserRepository.class);
+        var roleEntity = new RoleEntity(1L, RoleName.USER);
+        when(userRepository.findById(42L)).thenReturn(Optional.of(new UserEntity(42L, "User", "user@example.com",
+                "hash", "0901234567", roleEntity, UserStatus.ACTIVE, true)))
                 .thenReturn(Optional.of(new UserEntity(42L, "User", "user@example.com",
-                        "hash", "0901234567", role, UserStatus.INACTIVE, true)));
+                        "hash", "0901234567", roleEntity, UserStatus.INACTIVE, true)));
 
-        runner.withUserConfiguration(CurrentUserLoader.class)
-                .withBean(RedisConnectionFactory.class, () -> redis)
-                .withBean(UserRepository.class, () -> users)
+        applicationContextRunner.withUserConfiguration(CurrentUserLoader.class)
+                .withBean(RedisConnectionFactory.class, () -> redisConnectionFactory)
+                .withBean(UserRepository.class, () -> userRepository)
                 .run(context -> {
-                    var loader = context.getBean(CurrentUserLoader.class);
-                    assertThat(loader.loadById(42L).role()).isEqualTo(RoleName.USER);
-                    assertThatThrownBy(() -> loader.loadById(42L)).isInstanceOf(JwtAuthenticationException.class);
-                    verify(users, times(2)).findById(42L);
-                    verify(redis, atLeastOnce()).getConnection();
+                    var currentUserLoader = context.getBean(CurrentUserLoader.class);
+                    assertThat(currentUserLoader.loadById(42L).role()).isEqualTo(RoleName.USER);
+                    assertThatThrownBy(() -> currentUserLoader.loadById(42L)).isInstanceOf(JwtAuthenticationException.class);
+                    verify(userRepository, times(2)).findById(42L);
+                    verify(redisConnectionFactory, atLeastOnce()).getConnection();
                 });
     }
 
     @Test void unavailableRedisStillServesBothSearchesFromTheDatabase() {
-        var redis = mock(RedisConnectionFactory.class);
-        when(redis.getConnection()).thenThrow(new RedisConnectionFailureException("offline"));
-        var locations = mock(LocationRepository.class);
-        when(locations.search("", Pageable.unpaged())).thenReturn(
+        var redisConnectionFactory = mock(RedisConnectionFactory.class);
+        when(redisConnectionFactory.getConnection()).thenThrow(new RedisConnectionFailureException("offline"));
+        var locationRepository = mock(LocationRepository.class);
+        when(locationRepository.search("", Pageable.unpaged())).thenReturn(
                 new PageImpl<>(List.of(new LocationEntity("Origin", "Province", "Address"))));
-        var trips = mock(TripRepository.class);
+        var tripRepository = mock(TripRepository.class);
         var page = PageRequest.of(0, 10);
-        when(trips.search(isNull(), isNull(), isNull(), isNull(), any(), eq(page))).thenReturn(Page.empty(page));
+        when(tripRepository.search(isNull(), isNull(), isNull(), isNull(), any(), eq(page))).thenReturn(Page.empty(page));
 
-        runner.withUserConfiguration(TimeConfig.class, CachePolicy.class,
+        applicationContextRunner.withUserConfiguration(TimeConfig.class, CachePolicy.class,
                         LocationService.class, TripService.class)
-                .withBean(RedisConnectionFactory.class, () -> redis)
-                .withBean(LocationRepository.class, () -> locations)
-                .withBean(TripRepository.class, () -> trips)
+                .withBean(RedisConnectionFactory.class, () -> redisConnectionFactory)
+                .withBean(LocationRepository.class, () -> locationRepository)
+                .withBean(TripRepository.class, () -> tripRepository)
                 .withBean(RouteRepository.class, () -> mock(RouteRepository.class))
                 .withBean(VehicleRepository.class, () -> mock(VehicleRepository.class))
                 .withBean(BookingRepository.class, () -> mock(BookingRepository.class))
@@ -102,7 +102,7 @@ class RedisCacheConfigTest {
                     assertThat(context.getBean(LocationService.class).list(null)).singleElement()
                             .satisfies(location -> assertThat(location.name()).isEqualTo("Origin"));
                     assertThat(context.getBean(TripService.class).searchTrips(null, null, null, page).content()).isEmpty();
-                    verify(redis, atLeast(2)).getConnection();
+                    verify(redisConnectionFactory, atLeast(2)).getConnection();
                 });
     }
 }

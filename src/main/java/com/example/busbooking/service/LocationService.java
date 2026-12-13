@@ -24,7 +24,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class LocationService {
     private static final String LIST_KEY = "'list:v1'";
-    private final LocationRepository locations;
+    private final LocationRepository locationRepository;
 
     @Cacheable(key = LIST_KEY, condition = "@cachePolicy.isFullLocationList(#query)", sync = true)
     public List<LocationResponse> list(String query) {
@@ -32,14 +32,14 @@ public class LocationService {
     }
 
     public Page<LocationResponse> search(String query, Pageable pageable) {
-        return locations.search(normalizeQuery(query), pageable).map(LocationResponse::from);
+        return locationRepository.search(normalizeQuery(query), pageable).map(LocationResponse::from);
     }
 
     @Transactional
     @CacheEvict(key = LIST_KEY)
-    public LocationResponse create(LocationRequest request) {
-        LocationRequest details = normalize(request);
-        if (locations.existsByNameIgnoreCaseAndProvinceIgnoreCaseAndAddressIgnoreCase(
+    public LocationResponse create(LocationRequest locationRequest) {
+        LocationRequest details = normalize(locationRequest);
+        if (locationRepository.existsByNameIgnoreCaseAndProvinceIgnoreCaseAndAddressIgnoreCase(
                 details.name(), details.province(), details.address())) {
             throw new DuplicateLocationException();
         }
@@ -48,25 +48,26 @@ public class LocationService {
 
     @Transactional
     @CacheEvict(key = LIST_KEY)
-    public LocationResponse update(Long locationId, LocationRequest request) {
+    public LocationResponse update(Long locationId, LocationRequest locationRequest) {
         if (locationId == null || locationId <= 0) {
             throw new ResourceNotFoundException("Location not found with id: " + locationId);
         }
-        LocationEntity location = locations.findById(locationId)
+        LocationEntity locationEntity = locationRepository.findById(locationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Location not found with id: " + locationId));
-        LocationRequest details = normalize(request);
-        if (locations.existsDuplicateExcluding(details.name(), details.province(), details.address(), locationId)) {
+        LocationRequest details = normalize(locationRequest);
+        if (locationRepository.existsDuplicateExcluding(
+                details.name(), details.province(), details.address(), locationId)) {
             throw new DuplicateLocationException();
         }
-        location.updateDetails(details.name(), details.province(), details.address());
-        return save(location);
+        locationEntity.updateDetails(details.name(), details.province(), details.address());
+        return save(locationEntity);
     }
 
     @Transactional
     @CacheEvict(key = LIST_KEY)
     public void delete(Long locationId) {
         try {
-            if (locationId == null || locationId <= 0 || locations.deleteLocationById(locationId) == 0) {
+            if (locationId == null || locationId <= 0 || locationRepository.deleteLocationById(locationId) == 0) {
                 throw new ResourceNotFoundException("Location not found with id: " + locationId);
             }
         } catch (DataIntegrityViolationException error) {
@@ -74,10 +75,10 @@ public class LocationService {
         }
     }
 
-    private LocationResponse save(LocationEntity location) {
+    private LocationResponse save(LocationEntity locationEntity) {
         LocationEntity saved;
         try {
-            saved = locations.saveAndFlush(location);
+            saved = locationRepository.saveAndFlush(locationEntity);
         } catch (DataIntegrityViolationException error) {
             // A concurrent request can insert the same location after the duplicate check.
             throw new DuplicateLocationException();
@@ -85,13 +86,13 @@ public class LocationService {
         return LocationResponse.from(saved);
     }
 
-    private LocationRequest normalize(LocationRequest request) {
-        if (request == null) {
+    private LocationRequest normalize(LocationRequest locationRequest) {
+        if (locationRequest == null) {
             throw new BusinessException("Location data is required");
         }
-        String name = normalizeRequired(request.name(), "name", 100);
-        String province = normalizeRequired(request.province(), "province", 100);
-        String address = normalizeRequired(request.address(), "address", 255);
+        String name = normalizeRequired(locationRequest.name(), "name", 100);
+        String province = normalizeRequired(locationRequest.province(), "province", 100);
+        String address = normalizeRequired(locationRequest.address(), "address", 255);
         return new LocationRequest(name, province, address);
     }
 

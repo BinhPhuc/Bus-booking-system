@@ -27,17 +27,17 @@ public interface AuthApi {
 
     @ApiResponse(responseCode = "409", description = "Email already registered", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     @Operation(summary = "Register a USER and queue an email verification code")
-    ResponseEntity<UserResponse> register(RegisterRequest request);
+    ResponseEntity<UserResponse> register(RegisterRequest registerRequest);
 
     @Operation(summary = "Login after email verification and receive an access JWT")
-    ResponseEntity<LoginResponse> login(LoginRequest request);
+    ResponseEntity<LoginResponse> login(LoginRequest loginRequest);
 
     @Operation(summary = "Verify a six-digit email code; does not issue a JWT")
-    ResponseEntity<Void> verify(VerifyEmailRequest request);
+    ResponseEntity<Void> verify(VerifyEmailRequest verifyEmailRequest);
 
     @Operation(summary = "Request another code if the account is eligible")
-    ResponseEntity<MessageResponse> resend(ResendVerificationRequest request);
+    ResponseEntity<MessageResponse> resend(ResendVerificationRequest resendVerificationRequest);
 
     @Operation(summary = "Read the current authenticated account")
-    ResponseEntity<CurrentUserResponse> me(AuthenticatedPrincipal principal);
+    ResponseEntity<CurrentUserResponse> me(AuthenticatedPrincipal authenticatedPrincipal);
 }

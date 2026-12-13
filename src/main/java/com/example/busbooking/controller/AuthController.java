@@ -23,37 +23,38 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
 public class AuthController implements AuthApi {
-    private final AuthService auth;
-    private final EmailVerificationService verification;
+    private final AuthService authService;
+    private final EmailVerificationService emailVerificationService;
 
     @Override
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    public ResponseEntity<UserResponse> register(@Valid @RequestBody RegisterRequest request) {
+    public ResponseEntity<UserResponse> register(@Valid @RequestBody RegisterRequest registerRequest) {
         return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore())
-                .body(auth.register(request));
+                .body(authService.register(registerRequest));
     }
 
     @Override
     @PostMapping("/login")
-    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
+    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest loginRequest) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(auth.login(request));
+                .body(authService.login(loginRequest));
     }
 
     @Override
     @PostMapping("/verify-email")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public ResponseEntity<Void> verify(@Valid @RequestBody VerifyEmailRequest request) {
-        verification.verify(request);
+    public ResponseEntity<Void> verify(@Valid @RequestBody VerifyEmailRequest verifyEmailRequest) {
+        emailVerificationService.verify(verifyEmailRequest);
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
 
     @Override
     @PostMapping("/resend-verification")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public ResponseEntity<MessageResponse> resend(@Valid @RequestBody ResendVerificationRequest request) {
-        verification.resend(request.email());
+    public ResponseEntity<MessageResponse> resend(
+            @Valid @RequestBody ResendVerificationRequest resendVerificationRequest) {
+        emailVerificationService.resend(resendVerificationRequest.email());
         return ResponseEntity.accepted().cacheControl(CacheControl.noStore())
                 .body(new MessageResponse("If the account is eligible, a verification email has been sent"));
     }
@@ -61,8 +62,9 @@ public class AuthController implements AuthApi {
     @Override
     @GetMapping("/me")
     @SecurityRequirement(name = "bearerAuth")
-    public ResponseEntity<CurrentUserResponse> me(@AuthenticationPrincipal AuthenticatedPrincipal principal) {
+    public ResponseEntity<CurrentUserResponse> me(
+            @AuthenticationPrincipal AuthenticatedPrincipal authenticatedPrincipal) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(auth.currentUser(principal.userId()));
+                .body(authService.currentUser(authenticatedPrincipal.userId()));
     }
 }

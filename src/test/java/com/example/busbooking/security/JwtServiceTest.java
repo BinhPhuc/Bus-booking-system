@@ -10,32 +10,32 @@ import static com.example.busbooking.security.JwtTestSupport.*;
 import static org.assertj.core.api.Assertions.*;
 
 class JwtServiceTest {
-    private final JwtService jwt = new JwtService(properties(), CLOCK);
+    private final JwtService jwtService = new JwtService(properties(), CLOCK);
 
     @Test
     void issuesOnlyIdentityAndRequiredClaimsWithTtlInSeconds() {
-        var result = jwt.issue(42L);
-        assertThat(result.expiresInSeconds()).isEqualTo(3600);
-        var verified = jwt.verify(result.value());
-        assertThat(verified).isEqualTo(new VerifiedToken(42L, NOW, NOW.plusSeconds(3600)));
+        var issuedToken = jwtService.issue(42L);
+        assertThat(issuedToken.expiresInSeconds()).isEqualTo(3600);
+        var verifiedToken = jwtService.verify(issuedToken.value());
+        assertThat(verifiedToken).isEqualTo(new VerifiedToken(42L, NOW, NOW.plusSeconds(3600)));
         var parsed = Jwts.parser().verifyWith(key("HmacSHA256")).clock(() -> Date.from(NOW))
-                .build().parseSignedClaims(result.value());
+                .build().parseSignedClaims(issuedToken.value());
         assertThat(parsed.getHeader().getAlgorithm()).isEqualTo("HS256");
         assertThat(parsed.getPayload()).containsOnlyKeys("sub", "iat", "exp", "iss");
-        assertThat(result.toString()).doesNotContain(result.value());
-        assertThat(verified.toString()).doesNotContain(result.value());
+        assertThat(issuedToken.toString()).doesNotContain(issuedToken.value());
+        assertThat(verifiedToken.toString()).doesNotContain(issuedToken.value());
     }
 
     @Test
     void rejectsNonpositiveOrMissingIdAtIssuance() {
         for (Long id : new Long[] {null, 0L, -1L}) {
-            assertThatThrownBy(() -> jwt.issue(id)).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> jwtService.issue(id)).isInstanceOf(IllegalArgumentException.class);
         }
     }
 
     @Test
     void rejectsExpiredTokensAtTheExactBoundaryWithoutSleep() {
-        String token = jwt.issue(42L).value();
+        String token = jwtService.issue(42L).value();
         assertThat(new JwtService(properties(), Clock.fixed(NOW.plusSeconds(3599), ZoneOffset.UTC)).verify(token).userId())
                 .isEqualTo(42L);
         assertRejectedAt(token, NOW.plusSeconds(3600));
@@ -45,14 +45,14 @@ class JwtServiceTest {
     @Test
     void issuesWholeSecondDatesEvenWithFractionalClock() {
         var fractional = new JwtService(properties(), Clock.fixed(NOW.plusMillis(987), ZoneOffset.UTC));
-        var result = fractional.issue(42L);
-        assertThat(fractional.verify(result.value()).issuedAt()).isEqualTo(NOW);
-        assertThat(fractional.verify(result.value()).expiresAt()).isEqualTo(NOW.plusSeconds(3600));
+        var issuedToken = fractional.issue(42L);
+        assertThat(fractional.verify(issuedToken.value()).issuedAt()).isEqualTo(NOW);
+        assertThat(fractional.verify(issuedToken.value()).expiresAt()).isEqualTo(NOW.plusSeconds(3600));
     }
 
     @Test
     void rejectsDifferentKeysAndIssuer() {
-        String token = jwt.issue(42L).value();
+        String token = jwtService.issue(42L).value();
         var differentKey = properties();
         byte[] bytes = new byte[64];
         Arrays.fill(bytes, (byte) 1);
@@ -66,10 +66,10 @@ class JwtServiceTest {
     @Test
     void onlyAcceptsHs256EvenWhenTheKeyIsLongEnoughForOtherAlgorithms() {
         for (String algorithm : List.of("HmacSHA384", "HmacSHA512")) {
-            var builder = builder(validClaims());
+            var jwtBuilder = builder(validClaims());
             String token = algorithm.endsWith("384")
-                    ? builder.signWith(key(algorithm), Jwts.SIG.HS384).compact()
-                    : builder.signWith(key(algorithm), Jwts.SIG.HS512).compact();
+                    ? jwtBuilder.signWith(key(algorithm), Jwts.SIG.HS384).compact()
+                    : jwtBuilder.signWith(key(algorithm), Jwts.SIG.HS512).compact();
             assertRejected(token);
         }
         assertRejected(builder(validClaims()).compact());
@@ -111,7 +111,7 @@ class JwtServiceTest {
         for (String token : new String[] {null, "", " ", "not-a-token", "a.b.c", "a".repeat(8193)}) {
             assertRejected(token);
         }
-        String token = jwt.issue(42L).value();
+        String token = jwtService.issue(42L).value();
         String[] parts = token.split("\\.");
         String tampered = parts[0] + "." + Base64.getUrlEncoder().withoutPadding()
                 .encodeToString("{\"sub\":\"999\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8)) + "." + parts[2];
@@ -147,7 +147,7 @@ class JwtServiceTest {
     }
 
     private void assertRejected(String token) {
-        assertThatThrownBy(() -> jwt.verify(token)).isInstanceOf(JwtAuthenticationException.class)
+        assertThatThrownBy(() -> jwtService.verify(token)).isInstanceOf(JwtAuthenticationException.class)
                 .hasMessage("Authentication is required").hasNoCause();
     }
 }

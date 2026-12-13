@@ -13,7 +13,7 @@ import java.util.Map;
 @RestController
 @RequiredArgsConstructor
 public class ApiErrorController implements ErrorController {
-    private final ApiErrorWriter errors;
+    private final ApiErrorWriter apiErrorWriter;
 
     @RequestMapping("${server.error.path:/error}")
     public ResponseEntity<ErrorResponse> error(HttpServletRequest request) {
@@ -32,7 +32,7 @@ public class ApiErrorController implements ErrorController {
         String path = originalPath instanceof String value ? value.split("\\?", 2)[0] : request.getRequestURI();
         var response = ResponseEntity.status(status).cacheControl(CacheControl.noStore());
         if (status == 401) { response.header(HttpHeaders.WWW_AUTHENTICATE, "Bearer"); }
-        return response.body(errors.body(path, status, code,
+        return response.body(apiErrorWriter.body(path, status, code,
                 status >= 500 ? "An internal error occurred" : "Request cannot be processed", Map.of()));
     }
 }

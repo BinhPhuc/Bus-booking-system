@@ -10,11 +10,11 @@ import java.io.IOException;
 
 @RequiredArgsConstructor
 public final class JsonAuthenticationEntryPoint implements AuthenticationEntryPoint {
-    private final ApiErrorWriter errors;
+    private final ApiErrorWriter apiErrorWriter;
 
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response, AuthenticationException exception) throws IOException {
         response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
-        errors.write(request, response, 401, "UNAUTHORIZED", "Authentication is required");
+        apiErrorWriter.write(request, response, 401, "UNAUTHORIZED", "Authentication is required");
     }
 }

@@ -13,7 +13,7 @@ import java.util.function.Supplier;
 @RequiredArgsConstructor
 public final class PrincipalCacheWriter implements RedisCacheWriter {
     @Delegate(excludes = DeprecatedMethods.class)
-    private final RedisCacheWriter writer;
+    private final RedisCacheWriter redisCacheWriter;
 
     private interface DeprecatedMethods {
         void remove(String name, byte[] key);
@@ -24,7 +24,7 @@ public final class PrincipalCacheWriter implements RedisCacheWriter {
     @Override
     public byte[] get(String name, byte[] key, Supplier<byte[]> loader, Duration ttl, boolean timeToIdle) {
         try {
-            return writer.get(new String(key, StandardCharsets.UTF_8), key, loader, ttl, timeToIdle);
+            return redisCacheWriter.get(new String(key, StandardCharsets.UTF_8), key, loader, ttl, timeToIdle);
         } catch (DataAccessException failure) {
             // Spring's sync fallback can mask an authentication rejection with the original Redis error.
             log.debug("Redis unavailable while loading a principal", failure);
@@ -35,7 +35,7 @@ public final class PrincipalCacheWriter implements RedisCacheWriter {
     @Override
     public void evict(String name, byte[] key) {
         try {
-            writer.evict(new String(key, StandardCharsets.UTF_8), key);
+            redisCacheWriter.evict(new String(key, StandardCharsets.UTF_8), key);
         } catch (DataAccessException failure) {
             // A transaction-aware eviction can run after commit, outside the cache error handler.
             log.warn("Principal eviction failed after role change. The entry will expire at its TTL", failure);

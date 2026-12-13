@@ -11,12 +11,13 @@ import org.springframework.context.annotation.*;
 @EnableConfigurationProperties(BootstrapSuperAdminProperties.class)
 public class UserConfig {
     @Bean
-    public ApplicationRunner superAdminBootstrapRunner(BootstrapSuperAdminProperties properties,
-            BootstrapSuperAdminService service) {
+    public ApplicationRunner superAdminBootstrapRunner(BootstrapSuperAdminProperties bootstrapSuperAdminProperties,
+            BootstrapSuperAdminService bootstrapSuperAdminService) {
         return arguments -> {
-            if (!properties.isEnabled()) { return; }
-            var result = service.bootstrap(new RegisterRequest(properties.getFullName(), properties.getEmail(),
-                    properties.getPassword(), properties.getPhone()));
+            if (!bootstrapSuperAdminProperties.isEnabled()) { return; }
+            var result = bootstrapSuperAdminService.bootstrap(new RegisterRequest(
+                    bootstrapSuperAdminProperties.getFullName(), bootstrapSuperAdminProperties.getEmail(),
+                    bootstrapSuperAdminProperties.getPassword(), bootstrapSuperAdminProperties.getPhone()));
             LoggerFactory.getLogger(UserConfig.class)
                     .info("Super admin bootstrap completed: {}. Email verification is required before login", result);
         };

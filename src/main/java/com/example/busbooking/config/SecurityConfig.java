@@ -29,37 +29,39 @@ import java.util.*;
 @EnableConfigurationProperties(AuthRateLimitProperties.class)
 public class SecurityConfig {
     @Bean
-    public AuthRequestRateLimiter authRequestRateLimiter(AuthRateLimitProperties properties, Clock clock) {
-        return new AuthRequestRateLimiter(properties, clock);
+    public AuthRequestRateLimiter authRequestRateLimiter(AuthRateLimitProperties authRateLimitProperties, Clock clock) {
+        return new AuthRequestRateLimiter(authRateLimitProperties, clock);
     }
 
     @Bean
-    public SecurityFilterChain apiSecurity(HttpSecurity http, JwtService jwt, CurrentUserLoader users,
-            ApiErrorWriter errors, AuthRequestRateLimiter limiter,
+    public SecurityFilterChain apiSecurity(
+            HttpSecurity httpSecurity, JwtService jwtService, CurrentUserLoader currentUserLoader,
+            ApiErrorWriter apiErrorWriter, AuthRequestRateLimiter authRequestRateLimiter,
             @Value("${springdoc.api-docs.enabled:false}") boolean docsEnabled,
             @Value("${auth.cors.allowed-origins:}") List<String> allowedOrigins) throws Exception {
-        var entryPoint = new JsonAuthenticationEntryPoint(errors);
-        var deniedHandler = new JsonAccessDeniedHandler(errors);
-        var jwtFilter = new JwtAuthenticationFilter(jwt, users, entryPoint);
-        var rateFilter = new AuthRateLimitFilter(limiter, errors);
-        var boundary = new ApiExceptionBoundaryFilter(errors);
-        var corsSource = new UrlBasedCorsConfigurationSource();
-        var cors = new CorsConfiguration();
+        var jsonAuthenticationEntryPoint = new JsonAuthenticationEntryPoint(apiErrorWriter);
+        var jsonAccessDeniedHandler = new JsonAccessDeniedHandler(apiErrorWriter);
+        var jwtAuthenticationFilter = new JwtAuthenticationFilter(
+                jwtService, currentUserLoader, jsonAuthenticationEntryPoint);
+        var authRateLimitFilter = new AuthRateLimitFilter(authRequestRateLimiter, apiErrorWriter);
+        var apiExceptionBoundaryFilter = new ApiExceptionBoundaryFilter(apiErrorWriter);
+        var urlBasedCorsConfigurationSource = new UrlBasedCorsConfigurationSource();
+        var corsConfiguration = new CorsConfiguration();
         var origins = allowedOrigins.stream().map(String::strip).filter(origin -> !origin.isEmpty()).toList();
         if (origins.stream().anyMatch(origin -> origin.contains("*"))) {
             throw new IllegalStateException("CORS origins must use explicit origins without wildcards");
         }
-        cors.setAllowedOrigins(origins);
-        cors.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-        cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key"));
-        cors.setExposedHeaders(List.of("Retry-After"));
-        cors.setAllowCredentials(false);
-        cors.setMaxAge(600L);
-        corsSource.registerCorsConfiguration("/api/**", cors);
-        var corsFilter = new CorsFilter(corsSource);
-        corsFilter.setCorsProcessor(new JsonCorsProcessor(errors));
+        corsConfiguration.setAllowedOrigins(origins);
+        corsConfiguration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        corsConfiguration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key"));
+        corsConfiguration.setExposedHeaders(List.of("Retry-After"));
+        corsConfiguration.setAllowCredentials(false);
+        corsConfiguration.setMaxAge(600L);
+        urlBasedCorsConfigurationSource.registerCorsConfiguration("/api/**", corsConfiguration);
+        var corsFilter = new CorsFilter(urlBasedCorsConfigurationSource);
+        corsFilter.setCorsProcessor(new JsonCorsProcessor(apiErrorWriter));
 
-        http.csrf(csrf -> csrf.disable())
+        httpSecurity.csrf(csrf -> csrf.disable())
                 .cors(corsConfig -> corsConfig.disable())
                 .httpBasic(basic -> basic.disable())
                 .formLogin(form -> form.disable())
@@ -68,7 +70,9 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .securityContext(context -> context.requireExplicitSave(true)
                         .securityContextRepository(new NullSecurityContextRepository()))
-                .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(entryPoint).accessDeniedHandler(deniedHandler))
+                .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint(jsonAuthenticationEntryPoint)
+                        .accessDeniedHandler(jsonAccessDeniedHandler))
                 .authorizeHttpRequests(access -> {
                     access.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll();
                     access.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login",
@@ -92,9 +96,9 @@ public class SecurityConfig {
                     access.anyRequest().denyAll();
                 })
                 .addFilterAt(corsFilter, CorsFilter.class)
-                .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
-                .addFilterBefore(rateFilter, JwtAuthenticationFilter.class)
-                .addFilterBefore(boundary, AuthRateLimitFilter.class);
-        return http.build();
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(authRateLimitFilter, JwtAuthenticationFilter.class)
+                .addFilterBefore(apiExceptionBoundaryFilter, AuthRateLimitFilter.class);
+        return httpSecurity.build();
     }
 }

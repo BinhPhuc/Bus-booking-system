@@ -13,30 +13,30 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class CurrentUserLoaderTest {
-    private final UserRepository users = mock(UserRepository.class);
-    private final CurrentUserLoader loader = new CurrentUserLoader(users);
+    private final UserRepository userRepository = mock(UserRepository.class);
+    private final CurrentUserLoader currentUserLoader = new CurrentUserLoader(userRepository);
 
     @Test
     void loadsOnlySafeIdentityAndReadsUpdatedRoleEachTime() {
-        when(users.findById(42L)).thenReturn(Optional.of(user(UserStatus.ACTIVE, true, RoleName.USER)))
+        when(userRepository.findById(42L)).thenReturn(Optional.of(user(UserStatus.ACTIVE, true, RoleName.USER)))
                 .thenReturn(Optional.of(user(UserStatus.ACTIVE, true, RoleName.ADMIN)));
-        var first = loader.loadById(42L);
+        var first = currentUserLoader.loadById(42L);
         assertThat(first.getName()).isEqualTo("42");
         assertThat(first.email()).isEqualTo("hoang@example.com");
         assertThat(first.role()).isEqualTo(RoleName.USER);
         assertThat(first.toString()).doesNotContain("hash-fixture");
-        assertThat(loader.loadById(42L).role()).isEqualTo(RoleName.ADMIN);
-        verify(users, times(2)).findById(42L);
+        assertThat(currentUserLoader.loadById(42L).role()).isEqualTo(RoleName.ADMIN);
+        verify(userRepository, times(2)).findById(42L);
     }
 
     @Test
     void deniesDeletedInactiveUnverifiedOrMissingRoleAccounts() {
-        when(users.findById(42L)).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> loader.loadById(42L)).isInstanceOf(JwtAuthenticationException.class);
+        when(userRepository.findById(42L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> currentUserLoader.loadById(42L)).isInstanceOf(JwtAuthenticationException.class);
         for (UserEntity invalid : new UserEntity[] {user(UserStatus.INACTIVE, true, RoleName.USER),
                 user(UserStatus.ACTIVE, false, RoleName.USER), user(UserStatus.ACTIVE, true, null)}) {
-            when(users.findById(42L)).thenReturn(Optional.of(invalid));
-            assertThatThrownBy(() -> loader.loadById(42L)).isInstanceOf(JwtAuthenticationException.class)
+            when(userRepository.findById(42L)).thenReturn(Optional.of(invalid));
+            assertThatThrownBy(() -> currentUserLoader.loadById(42L)).isInstanceOf(JwtAuthenticationException.class)
                     .hasMessage("Authentication is required");
         }
     }
@@ -44,15 +44,15 @@ class CurrentUserLoaderTest {
     @Test
     void deniesInvalidIdsBeforeAccessingRepository() {
         for (Long id : new Long[] {null, 0L, -1L}) {
-            assertThatThrownBy(() -> loader.loadById(id)).isInstanceOf(JwtAuthenticationException.class);
+            assertThatThrownBy(() -> currentUserLoader.loadById(id)).isInstanceOf(JwtAuthenticationException.class);
         }
-        verifyNoInteractions(users);
+        verifyNoInteractions(userRepository);
     }
 
     @Test
     void databaseOutageIsNotDisguisedAsInvalidAuthentication() {
-        when(users.findById(42L)).thenThrow(new IllegalStateException("database unavailable"));
-        assertThatThrownBy(() -> loader.loadById(42L)).isInstanceOf(IllegalStateException.class)
+        when(userRepository.findById(42L)).thenThrow(new IllegalStateException("database unavailable"));
+        assertThatThrownBy(() -> currentUserLoader.loadById(42L)).isInstanceOf(IllegalStateException.class)
                 .hasMessage("database unavailable");
     }
 

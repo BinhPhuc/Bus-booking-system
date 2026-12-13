@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
 @SecurityRequirement(name = "bearerAuth")
 @RequiredArgsConstructor
 public class AdminBookingController {
-    private final BookingService service;
+    private final BookingService bookingService;
 
     @GetMapping
     @Operation(summary = "List bookings across all users with optional filters")
@@ -24,6 +24,7 @@ public class AdminBookingController {
             @RequestParam(required = false) BookingStatus status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int limit) {
-        return PageResponse.from(service.listForAdmin(userId, tripId, status, PageResponse.request(page, limit)));
+        return PageResponse.from(bookingService.listForAdmin(userId, tripId, status,
+                PageResponse.request(page, limit)));
     }
 }

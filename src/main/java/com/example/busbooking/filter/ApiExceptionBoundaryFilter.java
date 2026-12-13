@@ -9,7 +9,7 @@ import java.io.IOException;
 
 @RequiredArgsConstructor
 public final class ApiExceptionBoundaryFilter extends OncePerRequestFilter {
-    private final ApiErrorWriter errors;
+    private final ApiErrorWriter apiErrorWriter;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
@@ -17,7 +17,7 @@ public final class ApiExceptionBoundaryFilter extends OncePerRequestFilter {
         try { chain.doFilter(request, response); }
         catch (RuntimeException failure) {
             if (response.isCommitted()) { throw failure; }
-            errors.write(request, response, 500, "INTERNAL_ERROR", "An internal error occurred");
+            apiErrorWriter.write(request, response, 500, "INTERNAL_ERROR", "An internal error occurred");
         }
     }
 }

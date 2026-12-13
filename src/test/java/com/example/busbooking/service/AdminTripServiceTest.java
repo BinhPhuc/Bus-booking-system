@@ -36,11 +36,11 @@ import static org.mockito.Mockito.*;
 class AdminTripServiceTest {
 
     private static final PageRequest PAGE = PageRequest.of(1, 10);
-    @Mock TripRepository trips;
-    @Mock RouteRepository routes;
-    @Mock VehicleRepository vehicles;
-    @Mock BookingRepository bookings;
-    @InjectMocks TripService service;
+    @Mock TripRepository tripRepository;
+    @Mock RouteRepository routeRepository;
+    @Mock VehicleRepository vehicleRepository;
+    @Mock BookingRepository bookingRepository;
+    @InjectMocks TripService tripService;
     final LocalDateTime departure = LocalDateTime.of(2026, 11, 10, 8, 0);
 
     TripRequest request() {
@@ -53,169 +53,169 @@ class AdminTripServiceTest {
     }
 
     VehicleEntity vehicle(VehicleStatus status) {
-        OperatorEntity operator = new OperatorEntity("Operator", "Address", "0901234567",
+        OperatorEntity operatorEntity = new OperatorEntity("Operator", "Address", "0901234567",
                 "operator@example.com", OperatorStatus.ACTIVE);
-        var vehicle = new VehicleEntity(operator, "51A12345", "SLEEPER", 30, status);
-        ReflectionTestUtils.setField(vehicle, "id", 2L);
-        return vehicle;
+        var vehicleEntity = new VehicleEntity(operatorEntity, "51A12345", "SLEEPER", 30, status);
+        ReflectionTestUtils.setField(vehicleEntity, "id", 2L);
+        return vehicleEntity;
     }
 
     void activeReferences() {
-        when(routes.findByIdForUpdate(1L)).thenReturn(Optional.of(route(RouteStatus.ACTIVE)));
-        when(vehicles.findByIdForUpdate(2L)).thenReturn(Optional.of(vehicle(VehicleStatus.ACTIVE)));
+        when(routeRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(route(RouteStatus.ACTIVE)));
+        when(vehicleRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(vehicle(VehicleStatus.ACTIVE)));
     }
 
     @Test void createInitializesScheduledTripAndVehicleCapacity() {
         activeReferences();
-        when(trips.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
-        TripResponse trip = service.create(request());
-        assertThat(trip.id()).isNull();
-        assertThat(trip.availableSeats()).isEqualTo(30);
-        assertThat(trip.status()).isEqualTo(TripStatus.SCHEDULED);
-        assertThat(trip.price()).isEqualByComparingTo("150000");
+        when(tripRepository.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
+        TripResponse tripResponse = tripService.create(request());
+        assertThat(tripResponse.id()).isNull();
+        assertThat(tripResponse.availableSeats()).isEqualTo(30);
+        assertThat(tripResponse.status()).isEqualTo(TripStatus.SCHEDULED);
+        assertThat(tripResponse.price()).isEqualByComparingTo("150000");
     }
 
     @Test void createRejectsMissingRoute() {
-        assertThatThrownBy(() -> service.create(request())).isInstanceOf(ResourceNotFoundException.class);
-        verifyNoInteractions(vehicles, trips);
+        assertThatThrownBy(() -> tripService.create(request())).isInstanceOf(ResourceNotFoundException.class);
+        verifyNoInteractions(vehicleRepository, tripRepository);
     }
 
     @Test void createRejectsMissingVehicle() {
-        when(routes.findByIdForUpdate(1L)).thenReturn(Optional.of(route(RouteStatus.ACTIVE)));
-        assertThatThrownBy(() -> service.create(request())).isInstanceOf(ResourceNotFoundException.class);
-        verifyNoInteractions(trips);
+        when(routeRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(route(RouteStatus.ACTIVE)));
+        assertThatThrownBy(() -> tripService.create(request())).isInstanceOf(ResourceNotFoundException.class);
+        verifyNoInteractions(tripRepository);
     }
 
     @Test void createRejectsInactiveRoute() {
-        when(routes.findByIdForUpdate(1L)).thenReturn(Optional.of(route(RouteStatus.INACTIVE)));
-        when(vehicles.findByIdForUpdate(2L)).thenReturn(Optional.of(vehicle(VehicleStatus.ACTIVE)));
-        assertThatThrownBy(() -> service.create(request())).isInstanceOf(BusinessException.class);
-        verifyNoInteractions(trips);
+        when(routeRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(route(RouteStatus.INACTIVE)));
+        when(vehicleRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(vehicle(VehicleStatus.ACTIVE)));
+        assertThatThrownBy(() -> tripService.create(request())).isInstanceOf(BusinessException.class);
+        verifyNoInteractions(tripRepository);
     }
 
     @Test void createRejectsIneligibleVehicles() {
-        when(routes.findByIdForUpdate(1L)).thenReturn(Optional.of(route(RouteStatus.ACTIVE)));
+        when(routeRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(route(RouteStatus.ACTIVE)));
         for (VehicleStatus status : new VehicleStatus[]{VehicleStatus.INACTIVE, VehicleStatus.MAINTENANCE}) {
-            when(vehicles.findByIdForUpdate(2L)).thenReturn(Optional.of(vehicle(status)));
-            assertThatThrownBy(() -> service.create(request())).isInstanceOf(BusinessException.class);
+            when(vehicleRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(vehicle(status)));
+            assertThatThrownBy(() -> tripService.create(request())).isInstanceOf(BusinessException.class);
         }
-        verifyNoInteractions(trips);
+        verifyNoInteractions(tripRepository);
     }
 
     @Test void createRejectsInvalidTimesAndPricesBeforePersistence() {
         for (BigDecimal price : new BigDecimal[]{null, new BigDecimal("-1"), new BigDecimal("1.001"), new BigDecimal("10000000000")}) {
-            assertThatThrownBy(() -> service.create(new TripRequest(1L, 2L, departure,
+            assertThatThrownBy(() -> tripService.create(new TripRequest(1L, 2L, departure,
                     departure.plusHours(1), price))).isInstanceOf(BusinessException.class);
         }
         for (LocalDateTime arrival : new LocalDateTime[]{null, departure, departure.minusSeconds(1)}) {
-            assertThatThrownBy(() -> service.create(new TripRequest(1L, 2L, departure,
+            assertThatThrownBy(() -> tripService.create(new TripRequest(1L, 2L, departure,
                     arrival, BigDecimal.ZERO))).isInstanceOf(BusinessException.class);
         }
-        verifyNoInteractions(routes, vehicles, trips);
+        verifyNoInteractions(routeRepository, vehicleRepository, tripRepository);
     }
 
     @Test void listDelegatesAdminFilters() {
         var start = departure.toLocalDate().atStartOfDay();
-        when(trips.findForAdmin(1L, TripStatus.CANCELLED, start, start.plusDays(1), PAGE))
+        when(tripRepository.findForAdmin(1L, TripStatus.CANCELLED, start, start.plusDays(1), PAGE))
                 .thenReturn(Page.empty(PAGE));
-        service.listForAdmin(1L, TripStatus.CANCELLED, departure.toLocalDate(), PAGE);
-        verify(trips).findForAdmin(1L, TripStatus.CANCELLED, start, start.plusDays(1), PAGE);
+        tripService.listForAdmin(1L, TripStatus.CANCELLED, departure.toLocalDate(), PAGE);
+        verify(tripRepository).findForAdmin(1L, TripStatus.CANCELLED, start, start.plusDays(1), PAGE);
     }
 
     TripEntity existing(Long vehicleId, TripStatus status) {
-        var vehicle = vehicle(VehicleStatus.ACTIVE);
-        ReflectionTestUtils.setField(vehicle, "id", vehicleId);
-        var trip = new TripEntity();
-        ReflectionTestUtils.setField(trip, "id", 3L);
-        trip.updateDetails(route(RouteStatus.ACTIVE), vehicle, departure, departure.plusHours(2),
+        var vehicleEntity = vehicle(VehicleStatus.ACTIVE);
+        ReflectionTestUtils.setField(vehicleEntity, "id", vehicleId);
+        var tripEntity = new TripEntity();
+        ReflectionTestUtils.setField(tripEntity, "id", 3L);
+        tripEntity.updateDetails(route(RouteStatus.ACTIVE), vehicleEntity, departure, departure.plusHours(2),
                 new BigDecimal("100000"), 7, status);
-        return trip;
+        return tripEntity;
     }
 
     @Test void updateSameVehiclePreservesAvailableSeats() {
         activeReferences();
-        when(trips.findByIdForUpdate(3L)).thenReturn(Optional.of(existing(2L, TripStatus.SCHEDULED)));
-        when(trips.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
-        TripResponse updated = service.update(3L, request());
+        when(tripRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(existing(2L, TripStatus.SCHEDULED)));
+        when(tripRepository.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
+        TripResponse updated = tripService.update(3L, request());
         assertThat(updated.availableSeats()).isEqualTo(7);
         assertThat(updated.price()).isEqualByComparingTo("150000");
-        verifyNoInteractions(bookings);
+        verifyNoInteractions(bookingRepository);
     }
 
     @Test void vehicleChangeSubtractsConfirmedSeatsUnderTripLock() {
         activeReferences();
-        when(trips.findByIdForUpdate(3L)).thenReturn(Optional.of(existing(4L, TripStatus.SCHEDULED)));
-        when(bookings.countConfirmedSeats(3L)).thenReturn(15L);
-        when(trips.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
-        assertThat(service.update(3L, request()).availableSeats()).isEqualTo(15);
-        var order = inOrder(trips, routes, vehicles, bookings);
-        order.verify(trips).findByIdForUpdate(3L);
-        order.verify(routes).findByIdForUpdate(1L);
-        order.verify(vehicles).findByIdForUpdate(2L);
-        order.verify(bookings).countConfirmedSeats(3L);
-        order.verify(trips).saveAndFlush(any());
+        when(tripRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(existing(4L, TripStatus.SCHEDULED)));
+        when(bookingRepository.countConfirmedSeats(3L)).thenReturn(15L);
+        when(tripRepository.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
+        assertThat(tripService.update(3L, request()).availableSeats()).isEqualTo(15);
+        var order = inOrder(tripRepository, routeRepository, vehicleRepository, bookingRepository);
+        order.verify(tripRepository).findByIdForUpdate(3L);
+        order.verify(routeRepository).findByIdForUpdate(1L);
+        order.verify(vehicleRepository).findByIdForUpdate(2L);
+        order.verify(bookingRepository).countConfirmedSeats(3L);
+        order.verify(tripRepository).saveAndFlush(any());
     }
 
     @Test void vehicleChangeRejectsInsufficientCapacityWithoutSaving() {
         activeReferences();
-        when(trips.findByIdForUpdate(3L)).thenReturn(Optional.of(existing(4L, TripStatus.SCHEDULED)));
-        when(bookings.countConfirmedSeats(3L)).thenReturn(31L);
-        assertThatThrownBy(() -> service.update(3L, request())).isInstanceOf(TripConflictException.class);
-        verify(trips, never()).saveAndFlush(any());
+        when(tripRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(existing(4L, TripStatus.SCHEDULED)));
+        when(bookingRepository.countConfirmedSeats(3L)).thenReturn(31L);
+        assertThatThrownBy(() -> tripService.update(3L, request())).isInstanceOf(TripConflictException.class);
+        verify(tripRepository, never()).saveAndFlush(any());
     }
 
     @Test void updateMissingTripIs404BeforeReferenceLookups() {
-        assertThatThrownBy(() -> service.update(3L, request())).isInstanceOf(ResourceNotFoundException.class);
-        verifyNoInteractions(routes, vehicles, bookings);
+        assertThatThrownBy(() -> tripService.update(3L, request())).isInstanceOf(ResourceNotFoundException.class);
+        verifyNoInteractions(routeRepository, vehicleRepository, bookingRepository);
     }
 
     @Test void updateRejectsEveryNonScheduledState() {
         for (TripStatus status : new TripStatus[]{TripStatus.CANCELLED, TripStatus.COMPLETED, TripStatus.IN_PROGRESS}) {
-            when(trips.findByIdForUpdate(3L)).thenReturn(Optional.of(existing(2L, status)));
-            assertThatThrownBy(() -> service.update(3L, request())).isInstanceOf(TripConflictException.class);
+            when(tripRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(existing(2L, status)));
+            assertThatThrownBy(() -> tripService.update(3L, request())).isInstanceOf(TripConflictException.class);
         }
-        verify(trips, never()).saveAndFlush(any());
-        verifyNoInteractions(routes, vehicles, bookings);
+        verify(tripRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(routeRepository, vehicleRepository, bookingRepository);
     }
 
     @Test void cancelWithoutConfirmedBookingsSoftCancelsAndPreservesSeats() {
-        when(trips.findByIdForUpdate(3L)).thenReturn(Optional.of(existing(2L, TripStatus.SCHEDULED)));
-        when(trips.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
-        TripResponse cancelled = service.cancel(3L);
+        when(tripRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(existing(2L, TripStatus.SCHEDULED)));
+        when(tripRepository.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
+        TripResponse cancelled = tripService.cancel(3L);
         assertThat(cancelled.status()).isEqualTo(TripStatus.CANCELLED);
         assertThat(cancelled.availableSeats()).isEqualTo(7);
-        verifyNoInteractions(routes, vehicles);
-        var order = inOrder(trips, bookings);
-        order.verify(trips).findByIdForUpdate(3L);
-        order.verify(bookings).countConfirmedSeats(3L);
-        order.verify(trips).saveAndFlush(any());
+        verifyNoInteractions(routeRepository, vehicleRepository);
+        var order = inOrder(tripRepository, bookingRepository);
+        order.verify(tripRepository).findByIdForUpdate(3L);
+        order.verify(bookingRepository).countConfirmedSeats(3L);
+        order.verify(tripRepository).saveAndFlush(any());
     }
 
     @Test void cancelWithConfirmedBookingsConflictsWithoutSaving() {
-        when(trips.findByIdForUpdate(3L)).thenReturn(Optional.of(existing(2L, TripStatus.SCHEDULED)));
-        when(bookings.countConfirmedSeats(3L)).thenReturn(1L);
-        assertThatThrownBy(() -> service.cancel(3L)).isInstanceOf(TripConflictException.class);
-        verify(trips, never()).saveAndFlush(any());
+        when(tripRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(existing(2L, TripStatus.SCHEDULED)));
+        when(bookingRepository.countConfirmedSeats(3L)).thenReturn(1L);
+        assertThatThrownBy(() -> tripService.cancel(3L)).isInstanceOf(TripConflictException.class);
+        verify(tripRepository, never()).saveAndFlush(any());
     }
 
     @Test void repeatedCancellationReturnsCurrentTripWithoutSaving() {
         TripEntity current = existing(2L, TripStatus.CANCELLED);
-        when(trips.findByIdForUpdate(3L)).thenReturn(Optional.of(current));
-        assertThat(service.cancel(3L)).isEqualTo(TripResponse.from(current));
-        verify(trips, never()).saveAndFlush(any());
-        verifyNoInteractions(bookings);
+        when(tripRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(current));
+        assertThat(tripService.cancel(3L)).isEqualTo(TripResponse.from(current));
+        verify(tripRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(bookingRepository);
     }
 
     @Test void cancelMissingTripIs404() {
-        assertThatThrownBy(() -> service.cancel(3L)).isInstanceOf(ResourceNotFoundException.class);
-        verifyNoInteractions(bookings);
+        assertThatThrownBy(() -> tripService.cancel(3L)).isInstanceOf(ResourceNotFoundException.class);
+        verifyNoInteractions(bookingRepository);
     }
 
     @Test void cancelRejectsStartedAndCompletedTrips() {
         for (TripStatus status : new TripStatus[]{TripStatus.IN_PROGRESS, TripStatus.COMPLETED}) {
-            when(trips.findByIdForUpdate(3L)).thenReturn(Optional.of(existing(2L, status)));
-            assertThatThrownBy(() -> service.cancel(3L)).isInstanceOf(TripConflictException.class);
+            when(tripRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(existing(2L, status)));
+            assertThatThrownBy(() -> tripService.cancel(3L)).isInstanceOf(TripConflictException.class);
         }
-        verify(trips, never()).saveAndFlush(any());
+        verify(tripRepository, never()).saveAndFlush(any());
     }
 }

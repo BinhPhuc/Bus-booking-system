@@ -33,59 +33,62 @@ public class RedisCacheConfig implements CachingConfigurer {
 
     @Bean(name = "redisCacheManager")
     @Primary
-    public RedisCacheManager redisCacheManager(RedisConnectionFactory connectionFactory, ObjectMapper mapper) {
-        var type = mapper.getTypeFactory().constructParametricType(PageResponse.class, TripResponse.class);
-        var serializer = new JacksonJsonRedisSerializer<PageResponse<TripResponse>>(mapper, type);
-        var config = RedisCacheConfiguration.defaultCacheConfig()
+    public RedisCacheManager redisCacheManager(
+            RedisConnectionFactory redisConnectionFactory, ObjectMapper objectMapper) {
+        var type = objectMapper.getTypeFactory().constructParametricType(PageResponse.class, TripResponse.class);
+        var jacksonJsonRedisSerializer = new JacksonJsonRedisSerializer<PageResponse<TripResponse>>(objectMapper, type);
+        var redisCacheConfiguration = RedisCacheConfiguration.defaultCacheConfig()
                 .entryTtl(CachePolicy.TRIP_TTL)
                 .computePrefixWith(name -> "busbooking:trips:search:v1:")
-                .serializeValuesWith(SerializationPair.fromSerializer(serializer))
+                .serializeValuesWith(SerializationPair.fromSerializer(jacksonJsonRedisSerializer))
                 .disableCachingNullValues();
-        return RedisCacheManager.builder(connectionFactory)
-                .cacheDefaults(config)
+        return RedisCacheManager.builder(redisConnectionFactory)
+                .cacheDefaults(redisCacheConfiguration)
                 .transactionAware()
                 .build();
     }
 
     @Bean
-    public CacheManager principalRedisCacheManager(RedisConnectionFactory connectionFactory, ObjectMapper mapper,
+    public CacheManager principalRedisCacheManager(
+            RedisConnectionFactory redisConnectionFactory, ObjectMapper objectMapper,
             @Value("${auth.principal-cache.ttl:60s}") Duration ttl) {
         if (ttl.isNegative()) { throw new IllegalArgumentException("auth.principal-cache.ttl must not be negative"); }
         // In Redis a zero TTL means no expiry. Here it must disable caching entirely.
         if (ttl.isZero()) { return new NoOpCacheManager(); }
 
-        var serializer = new JacksonJsonRedisSerializer<>(mapper, AuthenticatedPrincipal.class);
-        var config = RedisCacheConfiguration.defaultCacheConfig()
+        var jacksonJsonRedisSerializer = new JacksonJsonRedisSerializer<>(objectMapper, AuthenticatedPrincipal.class);
+        var redisCacheConfiguration = RedisCacheConfiguration.defaultCacheConfig()
                 .entryTtl(ttl)
                 .computePrefixWith(name -> "busbooking:auth:principal:v2:")
-                .serializeValuesWith(SerializationPair.fromSerializer(serializer))
+                .serializeValuesWith(SerializationPair.fromSerializer(jacksonJsonRedisSerializer))
                 .disableCachingNullValues();
-        return RedisCacheManager.builder(new PrincipalCacheWriter(lockingWriter(connectionFactory)))
-                .cacheDefaults(config)
+        return RedisCacheManager.builder(new PrincipalCacheWriter(lockingWriter(redisConnectionFactory)))
+                .cacheDefaults(redisCacheConfiguration)
                 .transactionAware()
                 .build();
     }
 
     @Bean(name = "locationRedisCacheManager")
-    public RedisCacheManager locationRedisCacheManager(RedisConnectionFactory connectionFactory, ObjectMapper mapper) {
-        var type = mapper.getTypeFactory().constructCollectionType(List.class, LocationResponse.class);
-        var serializer = new JacksonJsonRedisSerializer<List<LocationResponse>>(mapper, type);
-        var config = RedisCacheConfiguration.defaultCacheConfig()
+    public RedisCacheManager locationRedisCacheManager(
+            RedisConnectionFactory redisConnectionFactory, ObjectMapper objectMapper) {
+        var type = objectMapper.getTypeFactory().constructCollectionType(List.class, LocationResponse.class);
+        var jacksonJsonRedisSerializer = new JacksonJsonRedisSerializer<List<LocationResponse>>(objectMapper, type);
+        var redisCacheConfiguration = RedisCacheConfiguration.defaultCacheConfig()
                 .entryTtl(Duration.ofHours(24))
                 .computePrefixWith(name -> "busbooking:locations:")
-                .serializeValuesWith(SerializationPair.fromSerializer(serializer))
+                .serializeValuesWith(SerializationPair.fromSerializer(jacksonJsonRedisSerializer))
                 .disableCachingNullValues();
 
-        // return RedisCacheManager.builder(ReadThroughCacheWriter.forLocations(connectionFactory))
-        return RedisCacheManager.builder(lockingWriter(connectionFactory))
-                .cacheDefaults(config)
+        // return RedisCacheManager.builder(ReadThroughCacheWriter.forLocations(redisConnectionFactory))
+        return RedisCacheManager.builder(lockingWriter(redisConnectionFactory))
+                .cacheDefaults(redisCacheConfiguration)
                 .transactionAware()
                 .build();
     }
 
     // Evictions wait for in-flight @Cacheable(sync = true) loads on either backend.
-    private RedisCacheWriter lockingWriter(RedisConnectionFactory connectionFactory) {
-        return RedisCacheWriter.create(connectionFactory, options -> options.immediateWrites()
+    private RedisCacheWriter lockingWriter(RedisConnectionFactory redisConnectionFactory) {
+        return RedisCacheWriter.create(redisConnectionFactory, options -> options.immediateWrites()
                 .enableLocking(lock -> lock.lockTimeout(RedisCacheWriter.TtlFunction.just(Duration.ofSeconds(30)))));
     }
 

@@ -10,9 +10,9 @@ public record RouteResponse(
         LocationResponse destination,
         int estimatedDurationMinutes,
         RouteStatus status) {
-    public static RouteResponse from(RouteEntity route) {
-        return new RouteResponse(route.getId(), LocationResponse.from(route.getOrigin()),
-                LocationResponse.from(route.getDestination()),
-                route.getEstimatedDurationMinutes(), route.getStatus());
+    public static RouteResponse from(RouteEntity routeEntity) {
+        return new RouteResponse(routeEntity.getId(), LocationResponse.from(routeEntity.getOrigin()),
+                LocationResponse.from(routeEntity.getDestination()),
+                routeEntity.getEstimatedDurationMinutes(), routeEntity.getStatus());
     }
 }
