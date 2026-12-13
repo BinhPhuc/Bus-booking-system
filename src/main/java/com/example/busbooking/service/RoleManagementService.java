@@ -1,5 +1,6 @@
 package com.example.busbooking.service;
 
+import com.example.busbooking.cache.PrincipalCache;
 import com.example.busbooking.dto.user.response.UserResponse;
 import com.example.busbooking.enums.RoleName;
 import com.example.busbooking.exception.AccountNotEligibleException;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class RoleManagementService {
     private final UserRepository users;
     private final RoleManagementRepository roles;
+    private final PrincipalCache principals;
 
     @Transactional
     public UserResponse changeRole(Long actorId, Long targetId, RoleName role) {
@@ -34,8 +36,11 @@ public class RoleManagementService {
         if (role == RoleName.ADMIN && (!target.active() || !target.verified())) {
             throw new AccountNotEligibleException();
         }
-        if (target.role() != role && roles.updateRole(targetId, role) != 1) {
-            throw new IllegalStateException("Required managed role is missing");
+        if (target.role() != role) {
+            if (roles.updateRole(targetId, role) != 1) {
+                throw new IllegalStateException("Required managed role is missing");
+            }
+            principals.evictAfterCommit(targetId);
         }
         return users.findById(targetId).map(UserResponse::from).orElseThrow(ResourceNotFoundException::new);
     }

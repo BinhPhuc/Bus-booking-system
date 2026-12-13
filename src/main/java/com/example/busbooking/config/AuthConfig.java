@@ -1,5 +1,6 @@
 package com.example.busbooking.config;
 
+import com.example.busbooking.cache.PrincipalCache;
 import com.example.busbooking.repository.UserRepository;
 import com.example.busbooking.security.CurrentUserLoader;
 import com.example.busbooking.security.JwtService;
@@ -17,5 +18,7 @@ public class AuthConfig {
     }
 
     @Bean
-    public CurrentUserLoader currentUserLoader(UserRepository users) { return new CurrentUserLoader(users); }
+    public CurrentUserLoader currentUserLoader(UserRepository users, PrincipalCache cache) {
+        return new CurrentUserLoader(users, cache);
+    }
 }

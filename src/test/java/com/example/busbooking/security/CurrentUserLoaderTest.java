@@ -1,5 +1,6 @@
 package com.example.busbooking.security;
 
+import com.example.busbooking.cache.PrincipalCache;
 import com.example.busbooking.entity.RoleEntity;
 import com.example.busbooking.entity.UserEntity;
 import com.example.busbooking.enums.RoleName;
@@ -7,6 +8,9 @@ import com.example.busbooking.enums.UserStatus;
 import com.example.busbooking.exception.JwtAuthenticationException;
 import com.example.busbooking.repository.UserRepository;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.redis.RedisConnectionFailureException;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import java.time.Duration;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.*;
@@ -14,10 +18,10 @@ import static org.mockito.Mockito.*;
 
 class CurrentUserLoaderTest {
     private final UserRepository users = mock(UserRepository.class);
-    private final CurrentUserLoader loader = new CurrentUserLoader(users);
+    private final CurrentUserLoader loader = new CurrentUserLoader(users, PrincipalCache.disabled());
 
     @Test
-    void loadsOnlySafeIdentityAndReadsUpdatedRoleEachTime() {
+    void loadsOnlySafeIdentityAndReadsUpdatedRoleEachTimeWhenCacheIsDisabled() {
         when(users.findById(42L)).thenReturn(Optional.of(user(UserStatus.ACTIVE, true, RoleName.USER)))
                 .thenReturn(Optional.of(user(UserStatus.ACTIVE, true, RoleName.ADMIN)));
         var first = loader.loadById(42L);
@@ -27,6 +31,18 @@ class CurrentUserLoaderTest {
         assertThat(first.toString()).doesNotContain("hash-fixture");
         assertThat(loader.loadById(42L).role()).isEqualTo(RoleName.ADMIN);
         verify(users, times(2)).findById(42L);
+    }
+
+    @Test
+    void redisOutageFallsBackToTheSameDatabaseEligibilityChecks() {
+        var redis = mock(StringRedisTemplate.class);
+        when(redis.opsForValue()).thenThrow(new RedisConnectionFailureException("offline"));
+        var cachedLoader = new CurrentUserLoader(users, new PrincipalCache(redis, Duration.ofSeconds(60)));
+        when(users.findById(42L)).thenReturn(Optional.of(user(UserStatus.ACTIVE, true, RoleName.USER)))
+                .thenReturn(Optional.of(user(UserStatus.INACTIVE, true, RoleName.USER)));
+
+        assertThat(cachedLoader.loadById(42L).role()).isEqualTo(RoleName.USER);
+        assertThatThrownBy(() -> cachedLoader.loadById(42L)).isInstanceOf(JwtAuthenticationException.class);
     }
 
     @Test

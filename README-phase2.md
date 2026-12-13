@@ -1,6 +1,6 @@
 # Bus Booking System — Pha 2
 
-Nhóm pha 2 tiếp nhận hệ thống đặt vé từ nhóm pha 1 để cải thiện hiệu năng, độ ổn định và khả năng vận hành. Bảng dưới đây đối chiếu các vấn đề của hệ thống pha 1 với cách xử lý và trạng thái triển khai trên `dev` tại commit `079c111`. [Kế hoạch cải thiện kiến trúc pha 2](docs/07-phase-2-architecture-improvement.md)
+Nhóm pha 2 tiếp nhận hệ thống đặt vé từ nhóm pha 1 để cải thiện hiệu năng, độ ổn định và khả năng vận hành. Bảng dưới đây lấy `dev` tại commit `079c111` làm mốc. Mục B2 cập nhật thêm tình trạng triển khai trên `dev` và nhánh MVC sau mốc này. [Kế hoạch cải thiện kiến trúc pha 2](docs/07-phase-2-architecture-improvement.md)
 
 | Mục | Vấn đề ở pha 1 | Cách xử lý ở pha 2 | Trạng thái |
 | --- | --- | --- | --- |
@@ -13,5 +13,5 @@ Nhóm pha 2 tiếp nhận hệ thống đặt vé từ nhóm pha 1 để cải t
 | A7 | Hệ thống phụ thuộc vào một backend, thiếu kiểm tra sức khỏe và pipeline tự động chạy test, build image. | Chạy hai backend sau nginx, kiểm tra readiness và chạy Flyway riêng trước khi khởi động backend. Dùng GitHub Actions để chạy test và build Docker image. | **Đã triển khai.** |
 | A8 | Cấu hình SMTP theo profile `dev` gây lỗi khi chạy bằng Docker Compose. | Bỏ profile `dev`, cấu hình SMTP qua biến môi trường. Compose dùng Mailpit cho email thử nghiệm. | **Đã triển khai.** |
 | B1 | Đăng ký phải chờ SMTP gửi OTP. SMTP chậm hoặc lỗi có thể làm yêu cầu đăng ký báo lỗi dù tài khoản đã được tạo. | Đăng ký và gửi lại OTP ghi yêu cầu vào `email_outbox` trong giao dịch tương ứng. Worker nền gửi email và lên lịch thử lại khi gửi lỗi. | **Đã triển khai.** |
-| B2 | Mỗi yêu cầu có JWT hợp lệ đều phải đọc lại thông tin người dùng từ PostgreSQL. | Cache thông tin người dùng đã xác thực trong Redis với thời hạn ngắn. Đọc PostgreSQL khi cache không có dữ liệu. | **Có trên nhánh riêng.** Commit `39288ce` chưa được merge vào `dev`. |
+| B2 | Mỗi yêu cầu có JWT hợp lệ đều phải đọc lại thông tin người dùng từ PostgreSQL. | Lưu email và quyền trong Redis theo ID người dùng, mặc định 60 giây. Đọc PostgreSQL khi thiếu dữ liệu hoặc Redis gặp lỗi. | **Đã triển khai** trên `dev` từ `755576b` và đã chuyển sang nhánh MVC. |
 | B3 | Ranh giới phụ thuộc giữa các phần của mã nguồn chưa được kiểm tra tự động. | Đề xuất dùng ArchUnit để kiểm tra các quy tắc phụ thuộc bằng test. | **Chưa triển khai.** |
