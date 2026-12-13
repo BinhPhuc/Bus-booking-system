@@ -25,5 +25,5 @@ Idempotency-Key: {{key}}
 {"tripId": {{tripId}}, "passengerName": "Nguyen Van A", "passengerPhone": "0901234567", "quantity": 1}
 
 ### 4. Lịch sử chỉ có một booking cho khóa này.
-GET {{baseUrl}}/api/users/me/bookings
+GET {{baseUrl}}/api/users/me/bookings?page=0&limit=20
 Authorization: Bearer {{token}}
