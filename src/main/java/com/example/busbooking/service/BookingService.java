@@ -9,12 +9,15 @@ import com.example.busbooking.enums.BookingStatus;
 import com.example.busbooking.enums.TripStatus;
 import com.example.busbooking.exception.BusinessException;
 import com.example.busbooking.exception.ForbiddenOperationException;
+import com.example.busbooking.exception.IdempotencyKeyConflictException;
 import com.example.busbooking.exception.InsufficientSeatsException;
 import com.example.busbooking.exception.ResourceNotFoundException;
 import com.example.busbooking.repository.BookingRepository;
 import com.example.busbooking.repository.TripRepository;
+import com.example.busbooking.util.DatabaseConstraints;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -25,6 +28,9 @@ import java.util.UUID;
 
 @Service
 public class BookingService {
+    private static final int MAX_IDEMPOTENCY_KEY_LENGTH = 100;
+    private static final String IDEMPOTENCY_CONSTRAINT = "uk_bookings_user_idempotency_key";
+
     private final BookingRepository bookingRepository;
     private final TripRepository tripRepository;
     // Time spent waiting for (and taking) the trip row lock, per operation.
@@ -47,12 +53,22 @@ public class BookingService {
     }
 
     @Transactional
-    public BookingResponse create(Long userId, BookingRequest request) {
+    public BookingResponse create(Long userId, BookingRequest request, String idempotencyKey) {
         Long tripId = request.tripId();
         int quantity = request.quantity();
         if (quantity <= 0) throw new BusinessException("Quantity must be greater than zero");
+        if (idempotencyKey != null
+                && (idempotencyKey.isBlank() || idempotencyKey.length() > MAX_IDEMPOTENCY_KEY_LENGTH)) {
+            throw new BusinessException("Invalid Idempotency-Key");
+        }
         TripEntity trip = createLockWait.record(() -> tripRepository.findByIdForUpdate(tripId))
                 .orElseThrow(() -> new ResourceNotFoundException("Trip not found with id: " + tripId));
+        // Look up only after taking the trip lock: a concurrent retry waits there, then sees the committed booking.
+        // This runs before the status and seat checks, so a retry still succeeds once the trip is full.
+        if (idempotencyKey != null) {
+            var existing = bookingRepository.findByUserIdAndIdempotencyKey(userId, idempotencyKey);
+            if (existing.isPresent()) return replay(existing.get(), request);
+        }
         if (trip.getStatus() != TripStatus.SCHEDULED) {
             throw new BusinessException("Trip is not available for booking");
         }
@@ -64,8 +80,26 @@ public class BookingService {
         tripRepository.flush();
         String code = "BK-" + UUID.randomUUID().toString().replace("-", "").substring(0, 20);
         var booking = new BookingEntity(code, userId, tripId, request.passengerName(),
-                request.passengerPhone(), quantity, trip.getPrice(), LocalDateTime.now());
-        return BookingResponse.from(bookingRepository.save(booking));
+                request.passengerPhone(), quantity, trip.getPrice(), LocalDateTime.now(), idempotencyKey);
+        try {
+            return BookingResponse.from(bookingRepository.save(booking));
+        } catch (DataIntegrityViolationException error) {
+            // Same key sent for two trips at once: they lock different rows, so only the database can catch it.
+            if (DatabaseConstraints.isUniqueViolation(error, IDEMPOTENCY_CONSTRAINT)) {
+                throw new IdempotencyKeyConflictException();
+            }
+            throw error;
+        }
+    }
+
+    private BookingResponse replay(BookingEntity booking, BookingRequest request) {
+        if (!booking.getTripId().equals(request.tripId())
+                || booking.getQuantity() != request.quantity()
+                || !booking.getPassengerName().equals(request.passengerName())
+                || !booking.getPassengerPhone().equals(request.passengerPhone())) {
+            throw new IdempotencyKeyConflictException();
+        }
+        return BookingResponse.from(booking);
     }
 
     @Transactional(readOnly = true)

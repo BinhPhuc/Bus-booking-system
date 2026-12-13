@@ -53,8 +53,12 @@ public class BookingEntity {
     @Column(name = "booked_at", nullable = false)
     private LocalDateTime bookedAt;
 
+    @Column(name = "idempotency_key", length = 100, updatable = false)
+    private String idempotencyKey;
+
     public BookingEntity(String bookingCode, Long userId, Long tripId, String passengerName,
-                         String passengerPhone, int quantity, BigDecimal unitPrice, LocalDateTime bookedAt) {
+                         String passengerPhone, int quantity, BigDecimal unitPrice, LocalDateTime bookedAt,
+                         String idempotencyKey) {
         this.bookingCode = bookingCode;
         this.userId = userId;
         this.tripId = tripId;
@@ -65,6 +69,7 @@ public class BookingEntity {
         this.totalAmount = unitPrice.multiply(BigDecimal.valueOf(quantity));
         this.status = BookingStatus.CONFIRMED;
         this.bookedAt = bookedAt;
+        this.idempotencyKey = idempotencyKey;
     }
 
     public void cancel() { status = BookingStatus.CANCELLED; }

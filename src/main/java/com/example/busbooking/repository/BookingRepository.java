@@ -35,6 +35,8 @@ public interface BookingRepository extends JpaRepository<BookingEntity, Long> {
 
     List<BookingEntity> findAllByUserIdOrderByBookedAtDesc(Long userId);
 
+    Optional<BookingEntity> findByUserIdAndIdempotencyKey(Long userId, String idempotencyKey);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT b FROM BookingEntity b WHERE b.id = :id")
     Optional<BookingEntity> findByIdForUpdate(@Param("id") Long id);

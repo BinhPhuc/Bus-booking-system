@@ -52,14 +52,14 @@ class BookingControllerTest {
         BookingResponse booking = booking(100L, BookingStatus.CONFIRMED);
         Authentication auth = authentication("7", "ROLE_USER");
 
-        when(bookingService.create(7L, request))
+        when(bookingService.create(7L, request, null))
                 .thenReturn(booking);
 
-        ResponseEntity<BookingResponse> result = bookingController.create(request, auth);
+        ResponseEntity<BookingResponse> result = bookingController.create(request, null, auth);
 
         assertEquals(HttpStatus.CREATED, result.getStatusCode());
         assertEquals(booking, result.getBody());
-        verify(bookingService).create(7L, request);
+        verify(bookingService).create(7L, request, null);
     }
 
     @Test
@@ -128,7 +128,7 @@ class BookingControllerTest {
 
         ForbiddenOperationException exception = assertThrows(
                 ForbiddenOperationException.class,
-                () -> bookingController.create(request, auth)
+                () -> bookingController.create(request, null, auth)
         );
 
         assertEquals("Authentication is required", exception.getMessage());

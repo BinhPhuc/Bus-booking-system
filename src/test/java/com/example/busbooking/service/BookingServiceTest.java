@@ -61,7 +61,7 @@ class BookingServiceTest {
 
         when(bookingRepository.save(any(BookingEntity.class))).thenAnswer(call -> call.getArgument(0));
 
-        BookingResponse result = bookingService.create(USER_ID, new BookingRequest(TRIP_ID, "Nguyen Van A", "0901234567", 2));
+        BookingResponse result = bookingService.create(USER_ID, new BookingRequest(TRIP_ID, "Nguyen Van A", "0901234567", 2), null);
 
         ArgumentCaptor<BookingEntity> captor = ArgumentCaptor.forClass(BookingEntity.class);
         var order = inOrder(tripRepository, trip, bookingRepository);
@@ -85,7 +85,7 @@ class BookingServiceTest {
     @Test
     void create_whenQuantityIsZero_shouldRejectWithoutAccessingDatabase() {
         BusinessException exception = assertThrows(BusinessException.class,
-                () -> bookingService.create(USER_ID, new BookingRequest(TRIP_ID, "A", "0901234567", 0)));
+                () -> bookingService.create(USER_ID, new BookingRequest(TRIP_ID, "A", "0901234567", 0), null));
 
         assertEquals("Quantity must be greater than zero", exception.getMessage());
         verifyNoInteractions(tripRepository, bookingRepository);
@@ -96,7 +96,7 @@ class BookingServiceTest {
         when(tripRepository.findByIdForUpdate(TRIP_ID)).thenReturn(Optional.empty());
 
         assertThrows(ResourceNotFoundException.class,
-                () -> bookingService.create(USER_ID, new BookingRequest(TRIP_ID, "A", "0901234567", 1)));
+                () -> bookingService.create(USER_ID, new BookingRequest(TRIP_ID, "A", "0901234567", 1), null));
         verifyNoInteractions(bookingRepository);
     }
 
@@ -107,7 +107,7 @@ class BookingServiceTest {
         when(trip.getStatus()).thenReturn(TripStatus.CANCELLED);
 
         assertThrows(BusinessException.class,
-                () -> bookingService.create(USER_ID, new BookingRequest(TRIP_ID, "A", "0901234567", 1)));
+                () -> bookingService.create(USER_ID, new BookingRequest(TRIP_ID, "A", "0901234567", 1), null));
         verify(trip, never()).reserveSeats(anyInt());
         verifyNoInteractions(bookingRepository);
     }
@@ -120,7 +120,7 @@ class BookingServiceTest {
         when(trip.getAvailableSeats()).thenReturn(1);
 
         assertThrows(InsufficientSeatsException.class,
-                () -> bookingService.create(USER_ID, new BookingRequest(TRIP_ID, "A", "0901234567", 2)));
+                () -> bookingService.create(USER_ID, new BookingRequest(TRIP_ID, "A", "0901234567", 2), null));
         verify(trip, never()).reserveSeats(anyInt());
         verifyNoInteractions(bookingRepository);
     }
@@ -134,7 +134,7 @@ class BookingServiceTest {
         doThrow(new DataIntegrityViolationException("Seat write failed")).when(tripRepository).flush();
 
         assertThrows(DataIntegrityViolationException.class,
-                () -> bookingService.create(USER_ID, new BookingRequest(TRIP_ID, "A", "0901234567", 2)));
+                () -> bookingService.create(USER_ID, new BookingRequest(TRIP_ID, "A", "0901234567", 2), null));
         verifyNoInteractions(bookingRepository);
     }
 
@@ -180,7 +180,7 @@ class BookingServiceTest {
     @Test
     void cancel_whenOwnerCancelsConfirmedBooking_shouldRestoreSeatsAndUpdateStatus() {
         var booking = new BookingEntity("BK-100", USER_ID, TRIP_ID, "Passenger", "0901234567", 2,
-                BigDecimal.TEN, java.time.LocalDateTime.now());
+                BigDecimal.TEN, java.time.LocalDateTime.now(), null);
         var trip = mock(TripEntity.class);
         when(bookingRepository.findByIdForUpdate(BOOKING_ID)).thenReturn(Optional.of(booking));
         when(tripRepository.findByIdForUpdate(TRIP_ID)).thenReturn(Optional.of(trip));

@@ -285,7 +285,7 @@ class TripBookingIntegrationTest {
     void bookingLimitRejectsWritesButAllowsReadsAndReleasesPermits() throws Exception {
         String token = "Bearer " + jwt.issue(userId).value();
         var request = new BookingRequest(tripId, "Passenger", "0901234567", 1);
-        var booking = bookingService.create(userId, request);
+        var booking = bookingService.create(userId, request, null);
         String path = "/api/bookings/" + booking.id();
         var active = metrics.get("booking.concurrency.active").gauge();
         var rejected = metrics.get("booking.concurrency.rejected").counter();
@@ -352,7 +352,7 @@ class TripBookingIntegrationTest {
     @Order(6)
     void bookingSaveFailureRollsBackSeatReservation() {
         assertThatThrownBy(() -> bookingService.create(
-                userId, new BookingRequest(tripId, " ", "0901234567", 1)))
+                userId, new BookingRequest(tripId, " ", "0901234567", 1), null))
                 .isInstanceOf(DataIntegrityViolationException.class);
 
         assertThat(jdbc.queryForObject("SELECT available_seats FROM trips WHERE id = ?", Integer.class, tripId))
