@@ -24,6 +24,7 @@
 \if :{?max_bookings} \else \set max_bookings 6 \endif
 \if :{?hot_trips} \else \set hot_trips 5 \endif
 \if :{?hot_capacity} \else \set hot_capacity 1000000 \endif
+\if :{?extra_hot_capacity} \else \set extra_hot_capacity :hot_capacity \endif
 -- Trips depart from (now - past_days) to (now + future_days).
 \if :{?past_days} \else \set past_days 30 \endif
 \if :{?future_days} \else \set future_days 60 \endif
@@ -196,7 +197,7 @@ INSERT INTO vehicles (operator_id, license_plate, vehicle_type, seat_capacity, s
 SELECT (SELECT min(id) FROM bus_operators WHERE name LIKE 'LT Operator %'),
        'LTHOT' || g,
        'BUS',
-       :hot_capacity,
+       CASE WHEN g = 1 THEN :hot_capacity ELSE :extra_hot_capacity END,
        'ACTIVE'
 FROM generate_series(1, :hot_trips) g;
 
@@ -211,7 +212,8 @@ SELECT r.id,
        (SELECT ts FROM lt_anchor)
 FROM vehicles v
 JOIN lt_routes r ON r.rn = 1
-WHERE v.license_plate LIKE 'LTHOT%';
+WHERE v.license_plate LIKE 'LTHOT%'
+ORDER BY v.id;
 
 DO $$
 DECLARE

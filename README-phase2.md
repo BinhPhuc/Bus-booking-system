@@ -10,3 +10,16 @@
 | A8 | Cấu hình SMTP phụ thuộc vào profile `dev`, gây lỗi khi chạy bằng Docker Compose. | Đã triển khai | Bỏ profile `dev`, chuyển cấu hình SMTP sang biến môi trường và dùng Mailpit để thử gửi thư trong Docker Compose. |
 | B1 | Đăng ký phải chờ gửi OTP. Khi SMTP gặp lỗi, người dùng có thể nhận thông báo thất bại dù tài khoản đã được tạo. | Đã triển khai | Khi đăng ký hoặc yêu cầu gửi lại mã, hệ thống ghi yêu cầu gửi thư vào `email_outbox` trong cùng giao dịch với dữ liệu xác minh. Tiến trình nền gửi OTP và tự động thử lại nếu gửi lỗi. |
 | B2 | Mỗi yêu cầu có JWT hợp lệ đều phải đọc lại thông tin người dùng từ PostgreSQL. | Đã triển khai | Lưu email và vai trò theo ID người dùng trong Redis, mặc định 60 giây. Xóa cache sau khi đổi quyền thành công. Nếu thiếu dữ liệu hoặc đọc Redis gặp lỗi, hệ thống truy vấn PostgreSQL. |
+
+## So sánh bốn hướng đặt vé trên Kaggle
+
+Sau khi push, mở [notebook pha 2](load-tests/notebook/busbooking-kaggle-cpu-test-phase2.ipynb) của nhánh cần đo trong phiên CPU mới, bật Internet, để trống **Add Input** và chọn **Run All**. Bước 4 in commit dùng để build JAR và lấy script. Nếu dùng lại cùng một notebook, chỉ cần đổi `REPO_REF` ở bước 0 sang nhánh tương ứng.
+
+| Nhánh | ZIP mặc định ở bước 14 |
+| --- | --- |
+| `refactor/simplify-mvc-architecture` | `busbooking_phase2_00_semaphore.zip` |
+| `experiment/booking-redis-lua` | `busbooking_phase2_01_redis_lua.zip` |
+| `experiment/booking-redis-lock` | `busbooking_phase2_02_redis_lock.zip` |
+| `experiment/booking-postgres-conditional-update` | `busbooking_phase2_03_postgres_conditional_update.zip` |
+
+Giữ mặc định để đo cả bốn hướng trên một backend, cùng dữ liệu và mức tải. Kiểm tra CPU, RAM và cấu hình trong `manifest.json` trước khi đối chiếu. Trong `REPORT.md`, so sánh RPS thành công, p95 và tỷ lệ lỗi khi đặt cùng chuyến, tranh 40 ghế và đặt hoặc hủy trên chuyến B khi chuyến A quá tải. Tách lỗi 503 khỏi phản hồi 409 hết ghế và kiểm tra số chuyến lệch ghế. Nếu tắt cờ thử nghiệm để đo thêm trên cùng nhánh, ZIP có hậu tố `_off`.
