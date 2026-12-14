@@ -9,8 +9,8 @@ import java.util.Set;
 @Getter
 @Setter
 public class AuthRateLimitProperties {
+    private String keyPrefix = "busbooking:ratelimit:v1:";
     private long windowSeconds = 60;
-    private int maxKeys = 10_000;
     private int registerLimit = 5;
     private int loginLimit = 10;
     private int verifyLimit = 20;
@@ -27,7 +27,7 @@ public class AuthRateLimitProperties {
     }
 
     public void validate() {
-        if (windowSeconds < 1 || windowSeconds > 86400 || maxKeys < 1 || maxKeys > 100_000
+        if (windowSeconds < 1 || windowSeconds > 86400
                 || registerLimit < 1 || loginLimit < 1 || verifyLimit < 1 || resendLimit < 1
                 || registerLimit > 1_000_000 || loginLimit > 1_000_000
                 || verifyLimit > 1_000_000 || resendLimit > 1_000_000) {
