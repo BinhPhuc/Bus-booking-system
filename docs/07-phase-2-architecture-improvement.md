@@ -136,12 +136,6 @@ Thời hạn mặc định là 60 giây. Đặt `AUTH_PRINCIPAL_CACHE_TTL=0` đ�
 
 [PrincipalCacheIntegrationTest](../src/test/java/com/example/busbooking/integration/PrincipalCacheIntegrationTest.java) kiểm tra việc dùng lại dữ liệu, hết hạn, đổi quyền, rollback và ghi đồng thời. Các API như `GET /api/auth/me` vẫn đọc dữ liệu nghiệp vụ riêng. Chưa đo lại RPS, p95 và tỷ lệ lỗi bằng notebook pha 2.
 
-### B3. Mã nguồn chia theo tầng, các phần phụ thuộc chéo nhau
-
-**Vấn đề:** tài liệu gọi hệ thống là modular monolith, nhưng mã nguồn chia theo tầng kỹ thuật và không có gì ngăn các phần gọi lẫn nhau.
-
-**Xử lý:** thêm test ArchUnit để tự động kiểm tra ranh giới giữa các module. Không tổ chức lại toàn bộ mã nguồn.
-
 ## 7.4. Ngoài phạm vi Pha 2
 
 Các mục sau là tính năng mới, không phải cải thiện kiến trúc:
@@ -165,7 +159,7 @@ PostgreSQL vẫn là một instance duy nhất; bản sao hoặc dự phòng cho
 | 7 | Outbox cho email | B1 | Đã xong, chưa đo lại bằng notebook |
 | 8 | Rate limiter dùng Redis | A6 | |
 | 9 | nginx, 2 instance, health check | A7 | |
-| 10 | CI, test ArchUnit, Grafana, log | A5, A7, B3 | |
+| 10 | CI, Grafana, log | A5, A7 | |
 | 11 | Đo lại toàn bộ, lập bảng so sánh trước và sau | | |
 
 Sau mỗi bước 4, 5, 6, 7: build JAR mới và chạy lại notebook, để biết từng thay đổi cải thiện được bao nhiêu.

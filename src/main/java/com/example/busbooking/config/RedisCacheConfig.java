@@ -2,7 +2,7 @@ package com.example.busbooking.config;
 
 import com.example.busbooking.cache.CachePolicy;
 import com.example.busbooking.cache.PrincipalCacheWriter;
-// import com.example.busbooking.cache.ReadThroughCacheWriter;
+import com.example.busbooking.cache.ReadThroughCacheWriter;
 import com.example.busbooking.dto.common.PageResponse;
 import com.example.busbooking.dto.location.response.LocationResponse;
 import com.example.busbooking.dto.trip.response.TripResponse;
@@ -42,7 +42,7 @@ public class RedisCacheConfig implements CachingConfigurer {
                 .computePrefixWith(name -> "busbooking:trips:search:v1:")
                 .serializeValuesWith(SerializationPair.fromSerializer(jacksonJsonRedisSerializer))
                 .disableCachingNullValues();
-        return RedisCacheManager.builder(redisConnectionFactory)
+        return RedisCacheManager.builder(ReadThroughCacheWriter.forTrips(redisConnectionFactory))
                 .cacheDefaults(redisCacheConfiguration)
                 .transactionAware()
                 .build();
@@ -79,7 +79,6 @@ public class RedisCacheConfig implements CachingConfigurer {
                 .serializeValuesWith(SerializationPair.fromSerializer(jacksonJsonRedisSerializer))
                 .disableCachingNullValues();
 
-        // return RedisCacheManager.builder(ReadThroughCacheWriter.forLocations(redisConnectionFactory))
         return RedisCacheManager.builder(lockingWriter(redisConnectionFactory))
                 .cacheDefaults(redisCacheConfiguration)
                 .transactionAware()

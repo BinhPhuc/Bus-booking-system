@@ -222,16 +222,18 @@ class TripBookingIntegrationTest {
     }
 
     @Test
-    @Disabled("Requires ReadThroughCacheWriter.forTrips() to use putIfAbsent instead of the default Redis put")
     void slowerTripSearchCannotOverwriteAnAlreadyCachedPage() {
         var cache = cacheManager.getCache("tripSearch");
         var key = originId + ":" + destinationId + ":" + departureDate + ":0:1";
+        var redisKey = "busbooking:trips:search:v1:" + key;
         var first = new PageResponse<TripResponse>(List.of(), 0, 1, 0, 0);
         var late = new PageResponse<TripResponse>(List.of(), 0, 1, 1, 1);
         try {
             cache.put(key, first);
+            assertThat(stringRedisTemplate.expire(redisKey, 10, TimeUnit.SECONDS)).isTrue();
             cache.put(key, late);
             assertThat(cache.get(key, PageResponse.class)).isEqualTo(first);
+            assertThat(stringRedisTemplate.getExpire(redisKey)).isBetween(1L, 10L);
         } finally {
             cache.evictIfPresent(key);
         }
