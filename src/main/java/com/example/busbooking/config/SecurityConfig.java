@@ -53,8 +53,9 @@ public class SecurityConfig {
         }
         corsConfiguration.setAllowedOrigins(origins);
         corsConfiguration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-        corsConfiguration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key"));
-        corsConfiguration.setExposedHeaders(List.of("Retry-After"));
+        corsConfiguration.setAllowedHeaders(List.of(
+                "Authorization", "Content-Type", "Idempotency-Key", "X-Correlation-ID"));
+        corsConfiguration.setExposedHeaders(List.of("Retry-After", "X-Correlation-ID"));
         corsConfiguration.setAllowCredentials(false);
         corsConfiguration.setMaxAge(600L);
         urlBasedCorsConfigurationSource.registerCorsConfiguration("/api/**", corsConfiguration);
