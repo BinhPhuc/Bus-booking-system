@@ -14,6 +14,7 @@ import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.*;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -22,15 +23,15 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.security.web.context.NullSecurityContextRepository;
 import org.springframework.web.cors.*;
 import org.springframework.web.filter.CorsFilter;
-import java.time.Clock;
 import java.util.*;
 
 @Configuration
 @EnableConfigurationProperties(AuthRateLimitProperties.class)
 public class SecurityConfig {
     @Bean
-    public AuthRequestRateLimiter authRequestRateLimiter(AuthRateLimitProperties authRateLimitProperties, Clock clock) {
-        return new AuthRequestRateLimiter(authRateLimitProperties, clock);
+    public AuthRequestRateLimiter authRequestRateLimiter(AuthRateLimitProperties authRateLimitProperties,
+                                                         StringRedisTemplate redisTemplate) {
+        return new AuthRequestRateLimiter(authRateLimitProperties, redisTemplate);
     }
 
     @Bean
@@ -53,8 +54,9 @@ public class SecurityConfig {
         }
         corsConfiguration.setAllowedOrigins(origins);
         corsConfiguration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-        corsConfiguration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key"));
-        corsConfiguration.setExposedHeaders(List.of("Retry-After"));
+        corsConfiguration.setAllowedHeaders(List.of(
+                "Authorization", "Content-Type", "Idempotency-Key", "X-Correlation-ID"));
+        corsConfiguration.setExposedHeaders(List.of("Retry-After", "X-Correlation-ID"));
         corsConfiguration.setAllowCredentials(false);
         corsConfiguration.setMaxAge(600L);
         urlBasedCorsConfigurationSource.registerCorsConfiguration("/api/**", corsConfiguration);
