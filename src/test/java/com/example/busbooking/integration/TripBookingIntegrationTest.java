@@ -278,7 +278,7 @@ class TripBookingIntegrationTest {
         mockMvc.perform(get("/api/bookings/" + bookingResponse.id()).header("Authorization", "Bearer " + jwtService.issue(adminId).value()))
                 .andExpect(status().isOk());
         mockMvc.perform(get("/api/users/me/bookings").header("Authorization", "Bearer " + token))
-                .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(bookingResponse.id()));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content[0].id").value(bookingResponse.id()));
         mockMvc.perform(delete("/api/bookings/" + bookingResponse.id()).header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
         assertThat(jdbcTemplate.queryForObject("SELECT available_seats FROM trips WHERE id = ?", Integer.class, tripId))

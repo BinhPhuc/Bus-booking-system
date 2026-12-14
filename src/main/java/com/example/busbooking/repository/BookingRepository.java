@@ -9,7 +9,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import java.util.List;
 import java.util.Optional;
 
 public interface BookingRepository extends JpaRepository<BookingEntity, Long> {
@@ -33,7 +32,7 @@ public interface BookingRepository extends JpaRepository<BookingEntity, Long> {
         """)
     Page<BookingEntity> findForAdmin(Long userId, Long tripId, BookingStatus status, Pageable pageable);
 
-    List<BookingEntity> findAllByUserIdOrderByBookedAtDesc(Long userId);
+    Page<BookingEntity> findAllByUserIdOrderByBookedAtDescIdDesc(Long userId, Pageable pageable);
 
     Optional<BookingEntity> findByUserIdAndIdempotencyKey(Long userId, String idempotencyKey);
 

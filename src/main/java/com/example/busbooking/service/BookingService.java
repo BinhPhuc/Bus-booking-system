@@ -23,7 +23,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -111,9 +110,9 @@ public class BookingService {
     }
 
     @Transactional(readOnly = true)
-    public List<BookingHistoryResponse> history(Long userId) {
-        return bookingRepository.findAllByUserIdOrderByBookedAtDesc(userId).stream()
-                .map(BookingHistoryResponse::from).toList();
+    public Page<BookingHistoryResponse> history(Long userId, Pageable pageable) {
+        return bookingRepository.findAllByUserIdOrderByBookedAtDescIdDesc(userId, pageable)
+                .map(BookingHistoryResponse::from);
     }
 
     @Transactional(readOnly = true)

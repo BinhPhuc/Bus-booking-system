@@ -18,7 +18,7 @@ Các mã HTTP thường gặp: `200` (đọc/cập nhật/hủy mềm thành cô
 
 ### Phân trang
 
-Áp dụng cho `GET /api/trips` và các danh sách `GET /api/admin/{trips,bookings,locations,operators,routes,vehicles}`. Có thể kết hợp tham số phân trang với các bộ lọc của từng endpoint.
+Áp dụng cho `GET /api/trips`, `GET /api/users/me/bookings` và các danh sách `GET /api/admin/{trips,bookings,locations,operators,routes,vehicles}`. Có thể kết hợp tham số phân trang với các bộ lọc của từng endpoint.
 
 - `page` bắt đầu từ 0, mặc định là 0.
 - `limit` từ 1 đến 100, mặc định là 20. `page × limit` tối đa là `2147483647`. Tham số không hợp lệ trả về HTTP `400` với `ErrorResponse`.
@@ -116,7 +116,7 @@ Content-Type: application/json
 |---|---|---|
 | `GET /api/users/me` | Xem profile | `200 UserResponse` của JWT hiện tại; không nhận userId từ client |
 | `PUT /api/users/me` | Sửa profile | Bắt buộc `fullName`, `phone` theo validation xác thực; trả `200 UserResponse`; không cho tự sửa email, role, password hoặc trạng thái |
-| `GET /api/users/me/bookings` | Lịch sử Booking cá nhân | Chỉ USER được đọc danh sách Booking của mình; ADMIN/SUPER_ADMIN bị từ chối |
+| `GET /api/users/me/bookings` | Lịch sử Booking cá nhân | Chỉ USER được đọc danh sách Booking của mình; ADMIN/SUPER_ADMIN bị từ chối. Nhận `page`, `limit` và trả dạng [phân trang](#phân-trang), mới nhất trước (`bookedAt` giảm dần, rồi `id` giảm dần) |
 
 ```json
 {
