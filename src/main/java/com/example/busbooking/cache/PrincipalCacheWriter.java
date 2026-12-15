@@ -23,13 +23,7 @@ public final class PrincipalCacheWriter implements RedisCacheWriter {
     // Spring Data locks by cache name. Scope the lock to one principal for both load and eviction.
     @Override
     public byte[] get(String name, byte[] key, Supplier<byte[]> loader, Duration ttl, boolean timeToIdle) {
-        try {
-            return redisCacheWriter.get(new String(key, StandardCharsets.UTF_8), key, loader, ttl, timeToIdle);
-        } catch (DataAccessException failure) {
-            // Spring's sync fallback can mask an authentication rejection with the original Redis error.
-            log.debug("Redis unavailable while loading a principal", failure);
-            return loader.get();
-        }
+        return redisCacheWriter.get(new String(key, StandardCharsets.UTF_8), key, loader, ttl, timeToIdle);
     }
 
     @Override

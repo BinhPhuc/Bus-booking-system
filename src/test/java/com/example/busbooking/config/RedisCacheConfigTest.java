@@ -16,6 +16,7 @@ import com.example.busbooking.repository.VehicleRepository;
 import com.example.busbooking.security.CurrentUserLoader;
 import com.example.busbooking.service.LocationService;
 import com.example.busbooking.service.TripService;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.convert.ApplicationConversionService;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -36,7 +37,8 @@ import static org.mockito.Mockito.*;
 class RedisCacheConfigTest {
     private final ApplicationContextRunner applicationContextRunner = new ApplicationContextRunner()
             .withInitializer(context -> context.getBeanFactory().setConversionService(new ApplicationConversionService()))
-            .withUserConfiguration(RedisCacheConfig.class)
+            .withUserConfiguration(RedisCacheConfig.class, TimeConfig.class, CachePolicy.class)
+            .withBean(SimpleMeterRegistry.class, SimpleMeterRegistry::new)
             .withBean(JsonMapper.class, JsonMapper::shared);
 
     @Test void zeroTtlBypassesRedis() {
@@ -90,8 +92,7 @@ class RedisCacheConfigTest {
         var page = PageRequest.of(0, 10);
         when(tripRepository.search(isNull(), isNull(), isNull(), isNull(), any(), eq(page))).thenReturn(Page.empty(page));
 
-        applicationContextRunner.withUserConfiguration(TimeConfig.class, CachePolicy.class,
-                        LocationService.class, TripService.class)
+        applicationContextRunner.withUserConfiguration(LocationService.class, TripService.class)
                 .withBean(RedisConnectionFactory.class, () -> redisConnectionFactory)
                 .withBean(LocationRepository.class, () -> locationRepository)
                 .withBean(TripRepository.class, () -> tripRepository)

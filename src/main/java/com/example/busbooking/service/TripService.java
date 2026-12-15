@@ -41,7 +41,7 @@ public class TripService {
     @Cacheable(cacheNames = "tripSearch",
             key = "#originId + ':' + #destinationId + ':' + #departureDate + ':' + "
                     + "#page.pageNumber + ':' + #page.pageSize",
-            unless = "@cachePolicy.hasImminentDeparture(#result)")
+            sync = true)
     public PageResponse<TripResponse> searchTrips(Long originId, Long destinationId,
                                                   LocalDate departureDate, PageRequest page) {
         LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), TRIP_TIME_ZONE);
