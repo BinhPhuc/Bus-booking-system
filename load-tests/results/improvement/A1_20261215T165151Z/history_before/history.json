@@ -1,0 +1,115 @@
+[
+  {
+    "kind": "data",
+    "sql": "select be1_0.id,be1_0.booked_at,be1_0.booking_code,be1_0.idempotency_key,be1_0.passenger_name,be1_0.passenger_phone,be1_0.quantity,be1_0.status,be1_0.total_amount,be1_0.trip_id,be1_0.unit_price,be1_0.user_id from bookings be1_0 where be1_0.user_id=$1 order by be1_0.booked_at desc",
+    "parameters": [
+      1
+    ],
+    "plan": {
+      "Plan": {
+        "Node Type": "Sort",
+        "Parallel Aware": false,
+        "Async Capable": false,
+        "Startup Cost": 1654.52,
+        "Total Cost": 1655.93,
+        "Plan Rows": 566,
+        "Plan Width": 317,
+        "Actual Startup Time": 1.264,
+        "Actual Total Time": 1.297,
+        "Actual Rows": 572,
+        "Actual Loops": 1,
+        "Sort Key": [
+          "booked_at DESC"
+        ],
+        "Sort Method": "quicksort",
+        "Sort Space Used": 100,
+        "Sort Space Type": "Memory",
+        "Shared Hit Blocks": 541,
+        "Shared Read Blocks": 0,
+        "Shared Dirtied Blocks": 0,
+        "Shared Written Blocks": 0,
+        "Local Hit Blocks": 0,
+        "Local Read Blocks": 0,
+        "Local Dirtied Blocks": 0,
+        "Local Written Blocks": 0,
+        "Temp Read Blocks": 0,
+        "Temp Written Blocks": 0,
+        "Plans": [
+          {
+            "Node Type": "Bitmap Heap Scan",
+            "Parent Relationship": "Outer",
+            "Parallel Aware": false,
+            "Async Capable": false,
+            "Relation Name": "bookings",
+            "Alias": "be1_0",
+            "Startup Cost": 8.68,
+            "Total Cost": 1628.64,
+            "Plan Rows": 566,
+            "Plan Width": 317,
+            "Actual Startup Time": 0.14,
+            "Actual Total Time": 0.976,
+            "Actual Rows": 572,
+            "Actual Loops": 1,
+            "Recheck Cond": "(user_id = 1)",
+            "Rows Removed by Index Recheck": 0,
+            "Exact Heap Blocks": 539,
+            "Lossy Heap Blocks": 0,
+            "Shared Hit Blocks": 541,
+            "Shared Read Blocks": 0,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Local Hit Blocks": 0,
+            "Local Read Blocks": 0,
+            "Local Dirtied Blocks": 0,
+            "Local Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0,
+            "Plans": [
+              {
+                "Node Type": "Bitmap Index Scan",
+                "Parent Relationship": "Outer",
+                "Parallel Aware": false,
+                "Async Capable": false,
+                "Index Name": "uk_bookings_user_idempotency_key",
+                "Startup Cost": 0.0,
+                "Total Cost": 8.54,
+                "Plan Rows": 566,
+                "Plan Width": 0,
+                "Actual Startup Time": 0.066,
+                "Actual Total Time": 0.066,
+                "Actual Rows": 572,
+                "Actual Loops": 1,
+                "Index Cond": "(user_id = 1)",
+                "Shared Hit Blocks": 2,
+                "Shared Read Blocks": 0,
+                "Shared Dirtied Blocks": 0,
+                "Shared Written Blocks": 0,
+                "Local Hit Blocks": 0,
+                "Local Read Blocks": 0,
+                "Local Dirtied Blocks": 0,
+                "Local Written Blocks": 0,
+                "Temp Read Blocks": 0,
+                "Temp Written Blocks": 0
+              }
+            ]
+          }
+        ]
+      },
+      "Planning": {
+        "Shared Hit Blocks": 20,
+        "Shared Read Blocks": 0,
+        "Shared Dirtied Blocks": 0,
+        "Shared Written Blocks": 0,
+        "Local Hit Blocks": 0,
+        "Local Read Blocks": 0,
+        "Local Dirtied Blocks": 0,
+        "Local Written Blocks": 0,
+        "Temp Read Blocks": 0,
+        "Temp Written Blocks": 0
+      },
+      "Planning Time": 0.271,
+      "Triggers": [],
+      "Execution Time": 1.344
+    }
+  }
+]

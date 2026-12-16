@@ -1,0 +1,17 @@
+pair,side,scenario,vu,run,query_id,calls,exec_ms,rows,sql
+outbox,before,smtp_ok,20,0,805042241849081796,344,10.65495,344,"select ue1_0.id,ue1_0.created_at,ue1_0.email,ue1_0.email_verified,ue1_0.full_name,ue1_0.password,ue1_0.phone,ue1_0.role_id,ue1_0.status,ue1_0.updated_at from users ue1_0 where ue1_0.id=$1"
+outbox,before,smtp_ok,20,0,-753542177323614734,344,7.053121000000003,344,"select re1_0.id,re1_0.name from roles re1_0 where re1_0.id=$1"
+outbox,before,smtp_ok,20,0,2264855363111308006,344,9.237981000000001,0,select ue1_0.id from users ue1_0 where ue1_0.email=$1 fetch first $2 rows only
+outbox,before,smtp_ok,20,0,-949176223238322293,344,8.559478999999994,344,"select re1_0.id,re1_0.name from roles re1_0 where re1_0.name=$1"
+outbox,before,smtp_ok,20,1,805042241849081796,1587,48.047215,1587,"select ue1_0.id,ue1_0.created_at,ue1_0.email,ue1_0.email_verified,ue1_0.full_name,ue1_0.password,ue1_0.phone,ue1_0.role_id,ue1_0.status,ue1_0.updated_at from users ue1_0 where ue1_0.id=$1"
+outbox,before,smtp_ok,20,1,-753542177323614734,1587,27.870280999999988,1587,"select re1_0.id,re1_0.name from roles re1_0 where re1_0.id=$1"
+outbox,before,smtp_ok,20,1,2264855363111308006,1587,41.19920399999995,0,select ue1_0.id from users ue1_0 where ue1_0.email=$1 fetch first $2 rows only
+outbox,before,smtp_ok,20,1,-949176223238322293,1587,40.2381350000001,1587,"select re1_0.id,re1_0.name from roles re1_0 where re1_0.name=$1"
+outbox,before,smtp_ok,20,2,805042241849081796,1675,46.74037500000003,1675,"select ue1_0.id,ue1_0.created_at,ue1_0.email,ue1_0.email_verified,ue1_0.full_name,ue1_0.password,ue1_0.phone,ue1_0.role_id,ue1_0.status,ue1_0.updated_at from users ue1_0 where ue1_0.id=$1"
+outbox,before,smtp_ok,20,2,-753542177323614734,1675,25.31811400000003,1675,"select re1_0.id,re1_0.name from roles re1_0 where re1_0.id=$1"
+outbox,before,smtp_ok,20,2,2264855363111308006,1675,42.506012999999925,0,select ue1_0.id from users ue1_0 where ue1_0.email=$1 fetch first $2 rows only
+outbox,before,smtp_ok,20,2,-949176223238322293,1675,42.985820999999945,1675,"select re1_0.id,re1_0.name from roles re1_0 where re1_0.name=$1"
+outbox,before,smtp_ok,20,3,805042241849081796,1722,46.51118899999997,1722,"select ue1_0.id,ue1_0.created_at,ue1_0.email,ue1_0.email_verified,ue1_0.full_name,ue1_0.password,ue1_0.phone,ue1_0.role_id,ue1_0.status,ue1_0.updated_at from users ue1_0 where ue1_0.id=$1"
+outbox,before,smtp_ok,20,3,-753542177323614734,1722,28.952101999999993,1722,"select re1_0.id,re1_0.name from roles re1_0 where re1_0.id=$1"
+outbox,before,smtp_ok,20,3,2264855363111308006,1722,47.531587999999914,0,select ue1_0.id from users ue1_0 where ue1_0.email=$1 fetch first $2 rows only
+outbox,before,smtp_ok,20,3,-949176223238322293,1722,39.720083000000024,1722,"select re1_0.id,re1_0.name from roles re1_0 where re1_0.name=$1"

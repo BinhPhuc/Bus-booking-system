@@ -116,21 +116,25 @@ Không có chuyến nào bị bán vượt ghế.
 
 **Vấn đề:** đăng ký phải chờ gửi mail xong mới trả kết quả. Khi mail server treo, mỗi lượt đăng ký chờ 5 giây rồi báo lỗi, dù tài khoản đã được tạo.
 
-**Xử lý:** ghi yêu cầu gửi mail vào một bảng trong database (mẫu outbox); một tiến trình nền gửi mail và tự thử lại khi lỗi.
+**Xử lý:**
 
-**Kết quả mong đợi:** đăng ký trả kết quả ngay, không phụ thuộc mail server.
+- Đăng ký và gửi lại mã chỉ ghi yêu cầu gửi mail vào bảng `email_outbox` (migration V19), cùng transaction với việc tạo tài khoản.
+- Mỗi instance có một tiến trình nền gửi mail. Hai instance không gửi trùng một mail.
+- Gửi lỗi thì thử lại sau 30 giây, 1 phút, 2 phút, 4 phút. Hết 5 lần thì bỏ; người dùng bấm gửi lại mã để xếp hàng lại.
+- Mỗi giây một instance gửi tối đa 50 mail, để không vượt hạn mức của mail server.
+- Mã OTP không được lưu ở đâu: tiến trình nền sinh mã ngay trước khi gửi.
+
+**Kết quả mong đợi:** đăng ký trả kết quả ngay, không phụ thuộc mail server. Mail server chạy lại thì các mail đang chờ được gửi bù.
 
 ### B2. Mỗi request có đăng nhập đều truy vấn bảng users
 
 **Vấn đề:** mỗi request kèm token đều đọc lại thông tin người dùng từ database.
 
-**Xử lý:** cache thông tin người dùng trong Redis với thời hạn ngắn. Chỉ làm nếu còn thời gian.
+Sau khi kiểm tra JWT, `CurrentUserLoader.loadById` dùng `@Cacheable` để lấy principal theo ID người dùng. Khi Redis gặp lỗi hoặc thiếu dữ liệu, ứng dụng đọc PostgreSQL và kiểm tra trạng thái tài khoản, xác minh email và quyền. Chỉ tài khoản đủ điều kiện mới được lưu vào Redis. Spring Cache lưu JSON theo khóa `busbooking:auth:principal:v2:{userId}` để tách biệt với định dạng cũ.
 
-### B3. Mã nguồn chia theo tầng, các phần phụ thuộc chéo nhau
+Thời hạn mặc định là 60 giây. Đặt `AUTH_PRINCIPAL_CACHE_TTL=0` để tắt cache. `@CacheEvict` trên `RoleManagementService.changeRole` xóa principal sau khi giao dịch thành công. `@Cacheable(sync = true)` và cơ chế khóa của Spring Data Redis giúp thao tác xóa chờ lượt tải đang chạy cho cùng người dùng trên cả hai backend. Nếu sửa trực tiếp bằng SQL hoặc Redis gặp lỗi khi xóa cache, quyền cũ có thể còn hiệu lực đến khi khóa hết hạn.
 
-**Vấn đề:** tài liệu gọi hệ thống là modular monolith, nhưng mã nguồn chia theo tầng kỹ thuật và không có gì ngăn các phần gọi lẫn nhau.
-
-**Xử lý:** thêm test ArchUnit để tự động kiểm tra ranh giới giữa các module. Không tổ chức lại toàn bộ mã nguồn.
+[PrincipalCacheIntegrationTest](../src/test/java/com/example/busbooking/integration/PrincipalCacheIntegrationTest.java) kiểm tra việc dùng lại dữ liệu, hết hạn, đổi quyền, rollback và ghi đồng thời. Các API như `GET /api/auth/me` vẫn đọc dữ liệu nghiệp vụ riêng. Chưa đo lại RPS, p95 và tỷ lệ lỗi bằng notebook pha 2.
 
 ## 7.4. Ngoài phạm vi Pha 2
 
@@ -152,10 +156,10 @@ PostgreSQL vẫn là một instance duy nhất; bản sao hoặc dự phòng cho
 | 4 | Phân trang và index | A1 | |
 | 5 | Redis, cache API đọc | A2 | |
 | 6 | Thời hạn chờ khóa, pool, giới hạn đặt vé đồng thời, idempotency | A3, A4 | |
-| 7 | Outbox cho email | B1 | |
+| 7 | Outbox cho email | B1 | Đã xong, chưa đo lại bằng notebook |
 | 8 | Rate limiter dùng Redis | A6 | |
 | 9 | nginx, 2 instance, health check | A7 | |
-| 10 | CI, test ArchUnit, Grafana, log | A5, A7, B3 | |
+| 10 | CI, Grafana, log | A5, A7 | |
 | 11 | Đo lại toàn bộ, lập bảng so sánh trước và sau | | |
 
 Sau mỗi bước 4, 5, 6, 7: build JAR mới và chạy lại notebook, để biết từng thay đổi cải thiện được bao nhiêu.

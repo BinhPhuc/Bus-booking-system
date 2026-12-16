@@ -1,0 +1,29 @@
+# Kiểm tra tay Idempotency-Key. Đăng nhập bằng tài khoản USER (requests/auth.http) rồi dán token.
+@baseUrl = http://localhost:8085
+@token = REPLACE_WITH_LOCAL_JWT
+@tripId = 1
+# Đổi khóa này mỗi khi muốn đặt một vé mới.
+@key = demo-key-001
+
+### 1. Ghi lại availableSeats trước khi đặt.
+GET {{baseUrl}}/api/trips/{{tripId}}
+
+### 2. Đặt vé (201). Gửi request này hai lần: cùng id và bookingCode, ghế chỉ giảm 2.
+POST {{baseUrl}}/api/bookings
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Idempotency-Key: {{key}}
+
+{"tripId": {{tripId}}, "passengerName": "Nguyen Van A", "passengerPhone": "0901234567", "quantity": 2}
+
+### 3. Cùng khóa nhưng khác nội dung (409 IDEMPOTENCY_KEY_CONFLICT).
+POST {{baseUrl}}/api/bookings
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Idempotency-Key: {{key}}
+
+{"tripId": {{tripId}}, "passengerName": "Nguyen Van A", "passengerPhone": "0901234567", "quantity": 1}
+
+### 4. Lịch sử chỉ có một booking cho khóa này.
+GET {{baseUrl}}/api/users/me/bookings?page=0&limit=20
+Authorization: Bearer {{token}}

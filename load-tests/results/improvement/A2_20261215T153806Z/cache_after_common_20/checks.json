@@ -1,0 +1,19 @@
+[
+  {
+    "pair": "cache",
+    "side": "after",
+    "check": "common_20",
+    "verified": true,
+    "seat_mismatches": 0,
+    "pending": 0,
+    "created": 948,
+    "cancelled": 948,
+    "http_books": 948,
+    "http_cancels": 948,
+    "accounts": 475,
+    "http_accounts": 475,
+    "queued": 0,
+    "missing_receipts": 0,
+    "duplicate_receipts": 0
+  }
+]

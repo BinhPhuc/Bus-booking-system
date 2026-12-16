@@ -1,6 +1,6 @@
 package com.example.busbooking.notification;
 
-import com.example.busbooking.business.port.notification.EmailVerificationSender;
+import com.example.busbooking.notification.SmtpEmailVerificationSender;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -21,14 +21,14 @@ import static org.awaitility.Awaitility.await;
 @SpringBootTest(properties = {"spring.mail.host=127.0.0.1", "spring.mail.port=1025"})
 @ActiveProfiles("test")
 class SmtpMailpitSmokeIT {
-    @Autowired private EmailVerificationSender sender;
-    @Autowired private ObjectMapper json;
+    @Autowired private SmtpEmailVerificationSender smtpEmailVerificationSender;
+    @Autowired private ObjectMapper objectMapper;
 
     @Test
     void sendsOnlyToTheLocalMailpitInbox() throws Exception {
         String recipient = "smtp.smoke." + UUID.randomUUID() + "@example.com";
         String code = "012345";
-        sender.send(recipient, code, Instant.now().plusSeconds(600));
+        smtpEmailVerificationSender.send(recipient, code, Instant.now().plusSeconds(600));
         try (var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
             var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:8025/api/v1/messages"))
                     .timeout(Duration.ofSeconds(5)).GET().build();
@@ -36,7 +36,7 @@ class SmtpMailpitSmokeIT {
                 var response = client.send(request, HttpResponse.BodyHandlers.ofString());
                 assertThat(response.statusCode()).isEqualTo(200);
                 int matches = 0;
-                for (var message : json.readTree(response.body()).get("messages")) {
+                for (var message : objectMapper.readTree(response.body()).get("messages")) {
                     boolean addressedToThisRun = false;
                     for (var address : message.get("To")) {
                         if (recipient.equals(address.get("Address").asString())) { addressedToThisRun = true; }

@@ -11,11 +11,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest
 @ActiveProfiles("test")
 class BusBookingApplicationTests {
-    @Autowired ApplicationContext context;
+    @Autowired ApplicationContext applicationContext;
 
 	@Test
 	void contextLoads() {
-		assertThat(context.getBeansOfType(UserDetailsService.class)).isEmpty();
+		assertThat(applicationContext.getBeansOfType(UserDetailsService.class)).isEmpty();
 	}
 
 }

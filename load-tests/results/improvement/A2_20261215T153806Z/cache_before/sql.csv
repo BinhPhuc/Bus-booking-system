@@ -1,0 +1,173 @@
+pair,side,scenario,vu,run,query_id,calls,exec_ms,rows,sql
+cache,before,locations,20,0,-4242740729609602570,744,86.59944199999995,29760,"SELECT * FROM locations
+WHERE $1 = $5
+   OR position(lower($2) in lower(name)) > $6
+   OR position(lower($3) in lower(province)) > $7
+   OR position(lower($4) in lower(address)) > $8
+ORDER BY lower(province), lower(name), id"
+cache,before,locations,20,0,-3830255688602588351,15,0.19364399999999998,0,"SELECT user_id, attempts FROM email_outbox
+WHERE next_attempt_at <= $1 AND attempts < $2
+ORDER BY next_attempt_at
+LIMIT 1
+FOR UPDATE SKIP LOCKED"
+cache,before,locations,20,1,-4242740729609602570,2984,288.4129519999994,119360,"SELECT * FROM locations
+WHERE $1 = ''
+   OR position(lower($2) in lower(name)) > 0
+   OR position(lower($3) in lower(province)) > 0
+   OR position(lower($4) in lower(address)) > 0
+ORDER BY lower(province), lower(name), id"
+cache,before,locations,20,1,-3830255688602588351,60,0.684288,0,"SELECT user_id, attempts FROM email_outbox
+WHERE next_attempt_at <= $1 AND attempts < $2
+ORDER BY next_attempt_at
+LIMIT 1
+FOR UPDATE SKIP LOCKED"
+cache,before,locations,20,2,-4242740729609602570,2984,288.1859039999993,119360,"SELECT * FROM locations
+WHERE $1 = ''
+   OR position(lower($2) in lower(name)) > 0
+   OR position(lower($3) in lower(province)) > 0
+   OR position(lower($4) in lower(address)) > 0
+ORDER BY lower(province), lower(name), id"
+cache,before,locations,20,2,-3830255688602588351,60,0.7066370000000001,0,"SELECT user_id, attempts FROM email_outbox
+WHERE next_attempt_at <= $1 AND attempts < $2
+ORDER BY next_attempt_at
+LIMIT 1
+FOR UPDATE SKIP LOCKED"
+cache,before,locations,20,3,-4242740729609602570,3021,283.61488999999966,120840,"SELECT * FROM locations
+WHERE $1 = ''
+   OR position(lower($2) in lower(name)) > 0
+   OR position(lower($3) in lower(province)) > 0
+   OR position(lower($4) in lower(address)) > 0
+ORDER BY lower(province), lower(name), id"
+cache,before,locations,20,3,-3830255688602588351,60,0.785471,0,"SELECT user_id, attempts FROM email_outbox
+WHERE next_attempt_at <= $1 AND attempts < $2
+ORDER BY next_attempt_at
+LIMIT 1
+FOR UPDATE SKIP LOCKED"
+cache,before,locations_q,20,0,-4242740729609602570,757,81.57042900000002,30280,"SELECT * FROM locations
+WHERE $1 = ''
+   OR position(lower($2) in lower(name)) > 0
+   OR position(lower($3) in lower(province)) > 0
+   OR position(lower($4) in lower(address)) > 0
+ORDER BY lower(province), lower(name), id"
+cache,before,locations_q,20,0,-3830255688602588351,15,0.177817,0,"SELECT user_id, attempts FROM email_outbox
+WHERE next_attempt_at <= $1 AND attempts < $2
+ORDER BY next_attempt_at
+LIMIT 1
+FOR UPDATE SKIP LOCKED"
+cache,before,locations_q,20,1,-4242740729609602570,2990,316.8881189999999,119600,"SELECT * FROM locations
+WHERE $1 = ''
+   OR position(lower($2) in lower(name)) > 0
+   OR position(lower($3) in lower(province)) > 0
+   OR position(lower($4) in lower(address)) > 0
+ORDER BY lower(province), lower(name), id"
+cache,before,locations_q,20,1,-3830255688602588351,60,0.7496859999999999,0,"SELECT user_id, attempts FROM email_outbox
+WHERE next_attempt_at <= $1 AND attempts < $2
+ORDER BY next_attempt_at
+LIMIT 1
+FOR UPDATE SKIP LOCKED"
+cache,before,locations_q,20,2,-4242740729609602570,2985,313.7605460000001,119400,"SELECT * FROM locations
+WHERE $1 = ''
+   OR position(lower($2) in lower(name)) > 0
+   OR position(lower($3) in lower(province)) > 0
+   OR position(lower($4) in lower(address)) > 0
+ORDER BY lower(province), lower(name), id"
+cache,before,locations_q,20,2,-3830255688602588351,60,0.8148179999999999,0,"SELECT user_id, attempts FROM email_outbox
+WHERE next_attempt_at <= $1 AND attempts < $2
+ORDER BY next_attempt_at
+LIMIT 1
+FOR UPDATE SKIP LOCKED"
+cache,before,locations_q,20,3,-4242740729609602570,3022,316.2911649999999,120880,"SELECT * FROM locations
+WHERE $1 = ''
+   OR position(lower($2) in lower(name)) > 0
+   OR position(lower($3) in lower(province)) > 0
+   OR position(lower($4) in lower(address)) > 0
+ORDER BY lower(province), lower(name), id"
+cache,before,locations_q,20,3,-3830255688602588351,60,0.793233,0,"SELECT user_id, attempts FROM email_outbox
+WHERE next_attempt_at <= $1 AND attempts < $2
+ORDER BY next_attempt_at
+LIMIT 1
+FOR UPDATE SKIP LOCKED"
+cache,before,same_search,20,0,-7876406577355978053,740,178.58327100000037,740,select count(te1_0.id) from trips te1_0 join routes r1_0 on r1_0.id=te1_0.route_id where te1_0.status=$9 and te1_0.departure_time>$1 and ($2=$10 or r1_0.origin_id=$3) and ($4=$11 or r1_0.destination_id=$5) and ($6=$12 or (te1_0.departure_time>=$7 and te1_0.departure_time<$8))
+cache,before,same_search,20,0,-3830255688602588351,15,0.164141,0,"SELECT user_id, attempts FROM email_outbox
+WHERE next_attempt_at <= $1 AND attempts < $2
+ORDER BY next_attempt_at
+LIMIT 1
+FOR UPDATE SKIP LOCKED"
+cache,before,same_search,20,0,7504761224226701967,740,796.9957150000007,14800,"select te1_0.id,te1_0.arrival_time,te1_0.available_seats,te1_0.created_at,te1_0.departure_time,te1_0.price,te1_0.route_id,r1_0.id,r1_0.destination_id,d1_0.id,d1_0.address,d1_0.name,d1_0.province,r1_0.estimated_duration_minutes,r1_0.origin_id,o1_0.id,o1_0.address,o1_0.name,o1_0.province,r1_0.status,te1_0.status,te1_0.vehicle_id,v1_0.id,v1_0.created_at,v1_0.license_plate,v1_0.operator_id,o2_0.id,o2_0.address,o2_0.created_at,o2_0.email,o2_0.name,o2_0.phone,o2_0.status,v1_0.seat_capacity,v1_0.status,v1_0.vehicle_type from trips te1_0 join routes r1_0 on r1_0.id=te1_0.route_id join locations o1_0 on o1_0.id=r1_0.origin_id join locations d1_0 on d1_0.id=r1_0.destination_id join vehicles v1_0 on v1_0.id=te1_0.vehicle_id join bus_operators o2_0 on o2_0.id=v1_0.operator_id where te1_0.status=$10 and te1_0.departure_time>$1 and ($2=$11 or o1_0.id=$3) and ($4=$12 or d1_0.id=$5) and ($6=$13 or (te1_0.departure_time>=$7 and te1_0.departure_time<$8)) order by te1_0.departure_time,te1_0.id fetch first $9 rows only"
+cache,before,same_search,20,1,-7876406577355978053,2964,602.4995040000013,2964,select count(te1_0.id) from trips te1_0 join routes r1_0 on r1_0.id=te1_0.route_id where te1_0.status='SCHEDULED' and te1_0.departure_time>$1 and ($2=true or r1_0.origin_id=$3) and ($4=true or r1_0.destination_id=$5) and ($6=true or (te1_0.departure_time>=$7 and te1_0.departure_time<$8))
+cache,before,same_search,20,1,-3830255688602588351,60,0.5933530000000004,0,"SELECT user_id, attempts FROM email_outbox
+WHERE next_attempt_at <= $1 AND attempts < $2
+ORDER BY next_attempt_at
+LIMIT 1
+FOR UPDATE SKIP LOCKED"
+cache,before,same_search,20,1,7504761224226701967,2964,2273.4672420000024,59280,"select te1_0.id,te1_0.arrival_time,te1_0.available_seats,te1_0.created_at,te1_0.departure_time,te1_0.price,te1_0.route_id,r1_0.id,r1_0.destination_id,d1_0.id,d1_0.address,d1_0.name,d1_0.province,r1_0.estimated_duration_minutes,r1_0.origin_id,o1_0.id,o1_0.address,o1_0.name,o1_0.province,r1_0.status,te1_0.status,te1_0.vehicle_id,v1_0.id,v1_0.created_at,v1_0.license_plate,v1_0.operator_id,o2_0.id,o2_0.address,o2_0.created_at,o2_0.email,o2_0.name,o2_0.phone,o2_0.status,v1_0.seat_capacity,v1_0.status,v1_0.vehicle_type from trips te1_0 join routes r1_0 on r1_0.id=te1_0.route_id join locations o1_0 on o1_0.id=r1_0.origin_id join locations d1_0 on d1_0.id=r1_0.destination_id join vehicles v1_0 on v1_0.id=te1_0.vehicle_id join bus_operators o2_0 on o2_0.id=v1_0.operator_id where te1_0.status='SCHEDULED' and te1_0.departure_time>$1 and ($2=true or o1_0.id=$3) and ($4=true or d1_0.id=$5) and ($6=true or (te1_0.departure_time>=$7 and te1_0.departure_time<$8)) order by te1_0.departure_time,te1_0.id fetch first $9 rows only"
+cache,before,same_search,20,2,-7876406577355978053,2966,571.5300250000015,2966,select count(te1_0.id) from trips te1_0 join routes r1_0 on r1_0.id=te1_0.route_id where te1_0.status='SCHEDULED' and te1_0.departure_time>$1 and ($2=true or r1_0.origin_id=$3) and ($4=true or r1_0.destination_id=$5) and ($6=true or (te1_0.departure_time>=$7 and te1_0.departure_time<$8))
+cache,before,same_search,20,2,-3830255688602588351,60,0.5866399999999999,0,"SELECT user_id, attempts FROM email_outbox
+WHERE next_attempt_at <= $1 AND attempts < $2
+ORDER BY next_attempt_at
+LIMIT 1
+FOR UPDATE SKIP LOCKED"
+cache,before,same_search,20,2,7504761224226701967,2966,2208.886820000002,59320,"select te1_0.id,te1_0.arrival_time,te1_0.available_seats,te1_0.created_at,te1_0.departure_time,te1_0.price,te1_0.route_id,r1_0.id,r1_0.destination_id,d1_0.id,d1_0.address,d1_0.name,d1_0.province,r1_0.estimated_duration_minutes,r1_0.origin_id,o1_0.id,o1_0.address,o1_0.name,o1_0.province,r1_0.status,te1_0.status,te1_0.vehicle_id,v1_0.id,v1_0.created_at,v1_0.license_plate,v1_0.operator_id,o2_0.id,o2_0.address,o2_0.created_at,o2_0.email,o2_0.name,o2_0.phone,o2_0.status,v1_0.seat_capacity,v1_0.status,v1_0.vehicle_type from trips te1_0 join routes r1_0 on r1_0.id=te1_0.route_id join locations o1_0 on o1_0.id=r1_0.origin_id join locations d1_0 on d1_0.id=r1_0.destination_id join vehicles v1_0 on v1_0.id=te1_0.vehicle_id join bus_operators o2_0 on o2_0.id=v1_0.operator_id where te1_0.status='SCHEDULED' and te1_0.departure_time>$1 and ($2=true or o1_0.id=$3) and ($4=true or d1_0.id=$5) and ($6=true or (te1_0.departure_time>=$7 and te1_0.departure_time<$8)) order by te1_0.departure_time,te1_0.id fetch first $9 rows only"
+cache,before,same_search,20,3,-7876406577355978053,2999,569.418160999999,2999,select count(te1_0.id) from trips te1_0 join routes r1_0 on r1_0.id=te1_0.route_id where te1_0.status='SCHEDULED' and te1_0.departure_time>$1 and ($2=true or r1_0.origin_id=$3) and ($4=true or r1_0.destination_id=$5) and ($6=true or (te1_0.departure_time>=$7 and te1_0.departure_time<$8))
+cache,before,same_search,20,3,-3830255688602588351,60,0.593552,0,"SELECT user_id, attempts FROM email_outbox
+WHERE next_attempt_at <= $1 AND attempts < $2
+ORDER BY next_attempt_at
+LIMIT 1
+FOR UPDATE SKIP LOCKED"
+cache,before,same_search,20,3,7504761224226701967,2999,2264.595778000007,59980,"select te1_0.id,te1_0.arrival_time,te1_0.available_seats,te1_0.created_at,te1_0.departure_time,te1_0.price,te1_0.route_id,r1_0.id,r1_0.destination_id,d1_0.id,d1_0.address,d1_0.name,d1_0.province,r1_0.estimated_duration_minutes,r1_0.origin_id,o1_0.id,o1_0.address,o1_0.name,o1_0.province,r1_0.status,te1_0.status,te1_0.vehicle_id,v1_0.id,v1_0.created_at,v1_0.license_plate,v1_0.operator_id,o2_0.id,o2_0.address,o2_0.created_at,o2_0.email,o2_0.name,o2_0.phone,o2_0.status,v1_0.seat_capacity,v1_0.status,v1_0.vehicle_type from trips te1_0 join routes r1_0 on r1_0.id=te1_0.route_id join locations o1_0 on o1_0.id=r1_0.origin_id join locations d1_0 on d1_0.id=r1_0.destination_id join vehicles v1_0 on v1_0.id=te1_0.vehicle_id join bus_operators o2_0 on o2_0.id=v1_0.operator_id where te1_0.status='SCHEDULED' and te1_0.departure_time>$1 and ($2=true or o1_0.id=$3) and ($4=true or d1_0.id=$5) and ($6=true or (te1_0.departure_time>=$7 and te1_0.departure_time<$8)) order by te1_0.departure_time,te1_0.id fetch first $9 rows only"
+cache,before,many_keys,20,0,-7876406577355978053,155,22.53998800000001,155,select count(te1_0.id) from trips te1_0 join routes r1_0 on r1_0.id=te1_0.route_id where te1_0.status='SCHEDULED' and te1_0.departure_time>$1 and ($2=true or r1_0.origin_id=$3) and ($4=true or r1_0.destination_id=$5) and ($6=true or (te1_0.departure_time>=$7 and te1_0.departure_time<$8))
+cache,before,many_keys,20,0,-3830255688602588351,15,0.14283400000000002,0,"SELECT user_id, attempts FROM email_outbox
+WHERE next_attempt_at <= $1 AND attempts < $2
+ORDER BY next_attempt_at
+LIMIT 1
+FOR UPDATE SKIP LOCKED"
+cache,before,many_keys,20,0,7504761224226701967,750,307.7767210000001,9608,"select te1_0.id,te1_0.arrival_time,te1_0.available_seats,te1_0.created_at,te1_0.departure_time,te1_0.price,te1_0.route_id,r1_0.id,r1_0.destination_id,d1_0.id,d1_0.address,d1_0.name,d1_0.province,r1_0.estimated_duration_minutes,r1_0.origin_id,o1_0.id,o1_0.address,o1_0.name,o1_0.province,r1_0.status,te1_0.status,te1_0.vehicle_id,v1_0.id,v1_0.created_at,v1_0.license_plate,v1_0.operator_id,o2_0.id,o2_0.address,o2_0.created_at,o2_0.email,o2_0.name,o2_0.phone,o2_0.status,v1_0.seat_capacity,v1_0.status,v1_0.vehicle_type from trips te1_0 join routes r1_0 on r1_0.id=te1_0.route_id join locations o1_0 on o1_0.id=r1_0.origin_id join locations d1_0 on d1_0.id=r1_0.destination_id join vehicles v1_0 on v1_0.id=te1_0.vehicle_id join bus_operators o2_0 on o2_0.id=v1_0.operator_id where te1_0.status='SCHEDULED' and te1_0.departure_time>$1 and ($2=true or o1_0.id=$3) and ($4=true or d1_0.id=$5) and ($6=true or (te1_0.departure_time>=$7 and te1_0.departure_time<$8)) order by te1_0.departure_time,te1_0.id fetch first $9 rows only"
+cache,before,many_keys,20,1,-7876406577355978053,434,55.55747200000001,434,select count(te1_0.id) from trips te1_0 join routes r1_0 on r1_0.id=te1_0.route_id where te1_0.status='SCHEDULED' and te1_0.departure_time>$1 and ($2=true or r1_0.origin_id=$3) and ($4=true or r1_0.destination_id=$5) and ($6=true or (te1_0.departure_time>=$7 and te1_0.departure_time<$8))
+cache,before,many_keys,20,1,-3830255688602588351,60,0.567702,0,"SELECT user_id, attempts FROM email_outbox
+WHERE next_attempt_at <= $1 AND attempts < $2
+ORDER BY next_attempt_at
+LIMIT 1
+FOR UPDATE SKIP LOCKED"
+cache,before,many_keys,20,1,7504761224226701967,2980,776.1490270000005,34874,"select te1_0.id,te1_0.arrival_time,te1_0.available_seats,te1_0.created_at,te1_0.departure_time,te1_0.price,te1_0.route_id,r1_0.id,r1_0.destination_id,d1_0.id,d1_0.address,d1_0.name,d1_0.province,r1_0.estimated_duration_minutes,r1_0.origin_id,o1_0.id,o1_0.address,o1_0.name,o1_0.province,r1_0.status,te1_0.status,te1_0.vehicle_id,v1_0.id,v1_0.created_at,v1_0.license_plate,v1_0.operator_id,o2_0.id,o2_0.address,o2_0.created_at,o2_0.email,o2_0.name,o2_0.phone,o2_0.status,v1_0.seat_capacity,v1_0.status,v1_0.vehicle_type from trips te1_0 join routes r1_0 on r1_0.id=te1_0.route_id join locations o1_0 on o1_0.id=r1_0.origin_id join locations d1_0 on d1_0.id=r1_0.destination_id join vehicles v1_0 on v1_0.id=te1_0.vehicle_id join bus_operators o2_0 on o2_0.id=v1_0.operator_id where te1_0.status='SCHEDULED' and te1_0.departure_time>$1 and ($2=true or o1_0.id=$3) and ($4=true or d1_0.id=$5) and ($6=true or (te1_0.departure_time>=$7 and te1_0.departure_time<$8)) order by te1_0.departure_time,te1_0.id fetch first $9 rows only"
+cache,before,many_keys,20,2,-7876406577355978053,431,54.613030999999964,431,select count(te1_0.id) from trips te1_0 join routes r1_0 on r1_0.id=te1_0.route_id where te1_0.status='SCHEDULED' and te1_0.departure_time>$1 and ($2=true or r1_0.origin_id=$3) and ($4=true or r1_0.destination_id=$5) and ($6=true or (te1_0.departure_time>=$7 and te1_0.departure_time<$8))
+cache,before,many_keys,20,2,-3830255688602588351,59,0.5421890000000001,0,"SELECT user_id, attempts FROM email_outbox
+WHERE next_attempt_at <= $1 AND attempts < $2
+ORDER BY next_attempt_at
+LIMIT 1
+FOR UPDATE SKIP LOCKED"
+cache,before,many_keys,20,2,7504761224226701967,2973,751.0886439999979,34777,"select te1_0.id,te1_0.arrival_time,te1_0.available_seats,te1_0.created_at,te1_0.departure_time,te1_0.price,te1_0.route_id,r1_0.id,r1_0.destination_id,d1_0.id,d1_0.address,d1_0.name,d1_0.province,r1_0.estimated_duration_minutes,r1_0.origin_id,o1_0.id,o1_0.address,o1_0.name,o1_0.province,r1_0.status,te1_0.status,te1_0.vehicle_id,v1_0.id,v1_0.created_at,v1_0.license_plate,v1_0.operator_id,o2_0.id,o2_0.address,o2_0.created_at,o2_0.email,o2_0.name,o2_0.phone,o2_0.status,v1_0.seat_capacity,v1_0.status,v1_0.vehicle_type from trips te1_0 join routes r1_0 on r1_0.id=te1_0.route_id join locations o1_0 on o1_0.id=r1_0.origin_id join locations d1_0 on d1_0.id=r1_0.destination_id join vehicles v1_0 on v1_0.id=te1_0.vehicle_id join bus_operators o2_0 on o2_0.id=v1_0.operator_id where te1_0.status='SCHEDULED' and te1_0.departure_time>$1 and ($2=true or o1_0.id=$3) and ($4=true or d1_0.id=$5) and ($6=true or (te1_0.departure_time>=$7 and te1_0.departure_time<$8)) order by te1_0.departure_time,te1_0.id fetch first $9 rows only"
+cache,before,many_keys,20,3,-7876406577355978053,448,55.608906999999995,448,select count(te1_0.id) from trips te1_0 join routes r1_0 on r1_0.id=te1_0.route_id where te1_0.status='SCHEDULED' and te1_0.departure_time>$1 and ($2=true or r1_0.origin_id=$3) and ($4=true or r1_0.destination_id=$5) and ($6=true or (te1_0.departure_time>=$7 and te1_0.departure_time<$8))
+cache,before,many_keys,20,3,-3830255688602588351,60,0.643751,0,"SELECT user_id, attempts FROM email_outbox
+WHERE next_attempt_at <= $1 AND attempts < $2
+ORDER BY next_attempt_at
+LIMIT $3
+FOR UPDATE SKIP LOCKED"
+cache,before,many_keys,20,3,7504761224226701967,3012,766.4672640000018,35427,"select te1_0.id,te1_0.arrival_time,te1_0.available_seats,te1_0.created_at,te1_0.departure_time,te1_0.price,te1_0.route_id,r1_0.id,r1_0.destination_id,d1_0.id,d1_0.address,d1_0.name,d1_0.province,r1_0.estimated_duration_minutes,r1_0.origin_id,o1_0.id,o1_0.address,o1_0.name,o1_0.province,r1_0.status,te1_0.status,te1_0.vehicle_id,v1_0.id,v1_0.created_at,v1_0.license_plate,v1_0.operator_id,o2_0.id,o2_0.address,o2_0.created_at,o2_0.email,o2_0.name,o2_0.phone,o2_0.status,v1_0.seat_capacity,v1_0.status,v1_0.vehicle_type from trips te1_0 join routes r1_0 on r1_0.id=te1_0.route_id join locations o1_0 on o1_0.id=r1_0.origin_id join locations d1_0 on d1_0.id=r1_0.destination_id join vehicles v1_0 on v1_0.id=te1_0.vehicle_id join bus_operators o2_0 on o2_0.id=v1_0.operator_id where te1_0.status='SCHEDULED' and te1_0.departure_time>$1 and ($2=true or o1_0.id=$3) and ($4=true or d1_0.id=$5) and ($6=true or (te1_0.departure_time>=$7 and te1_0.departure_time<$8)) order by te1_0.departure_time,te1_0.id fetch first $9 rows only"
+cache,before,many_keys,100,0,-7876406577355978053,583,90.10996499999985,583,select count(te1_0.id) from trips te1_0 join routes r1_0 on r1_0.id=te1_0.route_id where te1_0.status='SCHEDULED' and te1_0.departure_time>$1 and ($2=true or r1_0.origin_id=$3) and ($4=true or r1_0.destination_id=$5) and ($6=true or (te1_0.departure_time>=$7 and te1_0.departure_time<$8))
+cache,before,many_keys,100,0,-3830255688602588351,15,0.12474800000000001,0,"SELECT user_id, attempts FROM email_outbox
+WHERE next_attempt_at <= $1 AND attempts < $2
+ORDER BY next_attempt_at
+LIMIT $3
+FOR UPDATE SKIP LOCKED"
+cache,before,many_keys,100,0,7504761224226701967,3724,1219.7723960000017,45993,"select te1_0.id,te1_0.arrival_time,te1_0.available_seats,te1_0.created_at,te1_0.departure_time,te1_0.price,te1_0.route_id,r1_0.id,r1_0.destination_id,d1_0.id,d1_0.address,d1_0.name,d1_0.province,r1_0.estimated_duration_minutes,r1_0.origin_id,o1_0.id,o1_0.address,o1_0.name,o1_0.province,r1_0.status,te1_0.status,te1_0.vehicle_id,v1_0.id,v1_0.created_at,v1_0.license_plate,v1_0.operator_id,o2_0.id,o2_0.address,o2_0.created_at,o2_0.email,o2_0.name,o2_0.phone,o2_0.status,v1_0.seat_capacity,v1_0.status,v1_0.vehicle_type from trips te1_0 join routes r1_0 on r1_0.id=te1_0.route_id join locations o1_0 on o1_0.id=r1_0.origin_id join locations d1_0 on d1_0.id=r1_0.destination_id join vehicles v1_0 on v1_0.id=te1_0.vehicle_id join bus_operators o2_0 on o2_0.id=v1_0.operator_id where te1_0.status='SCHEDULED' and te1_0.departure_time>$1 and ($2=true or o1_0.id=$3) and ($4=true or d1_0.id=$5) and ($6=true or (te1_0.departure_time>=$7 and te1_0.departure_time<$8)) order by te1_0.departure_time,te1_0.id fetch first $9 rows only"
+cache,before,many_keys,100,1,-7876406577355978053,2049,285.16092699999956,2049,select count(te1_0.id) from trips te1_0 join routes r1_0 on r1_0.id=te1_0.route_id where te1_0.status='SCHEDULED' and te1_0.departure_time>$1 and ($2=true or r1_0.origin_id=$3) and ($4=true or r1_0.destination_id=$5) and ($6=true or (te1_0.departure_time>=$7 and te1_0.departure_time<$8))
+cache,before,many_keys,100,1,-3830255688602588351,60,0.5721210000000001,0,"SELECT user_id, attempts FROM email_outbox
+WHERE next_attempt_at <= $1 AND attempts < $2
+ORDER BY next_attempt_at
+LIMIT 1
+FOR UPDATE SKIP LOCKED"
+cache,before,many_keys,100,1,7504761224226701967,14845,3947.5211309999895,172649,"select te1_0.id,te1_0.arrival_time,te1_0.available_seats,te1_0.created_at,te1_0.departure_time,te1_0.price,te1_0.route_id,r1_0.id,r1_0.destination_id,d1_0.id,d1_0.address,d1_0.name,d1_0.province,r1_0.estimated_duration_minutes,r1_0.origin_id,o1_0.id,o1_0.address,o1_0.name,o1_0.province,r1_0.status,te1_0.status,te1_0.vehicle_id,v1_0.id,v1_0.created_at,v1_0.license_plate,v1_0.operator_id,o2_0.id,o2_0.address,o2_0.created_at,o2_0.email,o2_0.name,o2_0.phone,o2_0.status,v1_0.seat_capacity,v1_0.status,v1_0.vehicle_type from trips te1_0 join routes r1_0 on r1_0.id=te1_0.route_id join locations o1_0 on o1_0.id=r1_0.origin_id join locations d1_0 on d1_0.id=r1_0.destination_id join vehicles v1_0 on v1_0.id=te1_0.vehicle_id join bus_operators o2_0 on o2_0.id=v1_0.operator_id where te1_0.status='SCHEDULED' and te1_0.departure_time>$1 and ($2=true or o1_0.id=$3) and ($4=true or d1_0.id=$5) and ($6=true or (te1_0.departure_time>=$7 and te1_0.departure_time<$8)) order by te1_0.departure_time,te1_0.id fetch first $9 rows only"
+cache,before,many_keys,100,2,-7876406577355978053,2026,285.92389099999986,2026,select count(te1_0.id) from trips te1_0 join routes r1_0 on r1_0.id=te1_0.route_id where te1_0.status='SCHEDULED' and te1_0.departure_time>$1 and ($2=true or r1_0.origin_id=$3) and ($4=true or r1_0.destination_id=$5) and ($6=true or (te1_0.departure_time>=$7 and te1_0.departure_time<$8))
+cache,before,many_keys,100,2,-3830255688602588351,60,0.5442419999999999,0,"SELECT user_id, attempts FROM email_outbox
+WHERE next_attempt_at <= $1 AND attempts < $2
+ORDER BY next_attempt_at
+LIMIT $3
+FOR UPDATE SKIP LOCKED"
+cache,before,many_keys,100,2,7504761224226701967,14789,3852.412594999984,171844,"select te1_0.id,te1_0.arrival_time,te1_0.available_seats,te1_0.created_at,te1_0.departure_time,te1_0.price,te1_0.route_id,r1_0.id,r1_0.destination_id,d1_0.id,d1_0.address,d1_0.name,d1_0.province,r1_0.estimated_duration_minutes,r1_0.origin_id,o1_0.id,o1_0.address,o1_0.name,o1_0.province,r1_0.status,te1_0.status,te1_0.vehicle_id,v1_0.id,v1_0.created_at,v1_0.license_plate,v1_0.operator_id,o2_0.id,o2_0.address,o2_0.created_at,o2_0.email,o2_0.name,o2_0.phone,o2_0.status,v1_0.seat_capacity,v1_0.status,v1_0.vehicle_type from trips te1_0 join routes r1_0 on r1_0.id=te1_0.route_id join locations o1_0 on o1_0.id=r1_0.origin_id join locations d1_0 on d1_0.id=r1_0.destination_id join vehicles v1_0 on v1_0.id=te1_0.vehicle_id join bus_operators o2_0 on o2_0.id=v1_0.operator_id where te1_0.status='SCHEDULED' and te1_0.departure_time>$1 and ($2=true or o1_0.id=$3) and ($4=true or d1_0.id=$5) and ($6=true or (te1_0.departure_time>=$7 and te1_0.departure_time<$8)) order by te1_0.departure_time,te1_0.id fetch first $9 rows only"
+cache,before,many_keys,100,3,-7876406577355978053,2050,280.2773360000002,2050,select count(te1_0.id) from trips te1_0 join routes r1_0 on r1_0.id=te1_0.route_id where te1_0.status='SCHEDULED' and te1_0.departure_time>$1 and ($2=true or r1_0.origin_id=$3) and ($4=true or r1_0.destination_id=$5) and ($6=true or (te1_0.departure_time>=$7 and te1_0.departure_time<$8))
+cache,before,many_keys,100,3,-3830255688602588351,60,0.5670850000000002,0,"SELECT user_id, attempts FROM email_outbox
+WHERE next_attempt_at <= $1 AND attempts < $2
+ORDER BY next_attempt_at
+LIMIT 1
+FOR UPDATE SKIP LOCKED"
+cache,before,many_keys,100,3,7504761224226701967,14892,3903.397128000001,173356,"select te1_0.id,te1_0.arrival_time,te1_0.available_seats,te1_0.created_at,te1_0.departure_time,te1_0.price,te1_0.route_id,r1_0.id,r1_0.destination_id,d1_0.id,d1_0.address,d1_0.name,d1_0.province,r1_0.estimated_duration_minutes,r1_0.origin_id,o1_0.id,o1_0.address,o1_0.name,o1_0.province,r1_0.status,te1_0.status,te1_0.vehicle_id,v1_0.id,v1_0.created_at,v1_0.license_plate,v1_0.operator_id,o2_0.id,o2_0.address,o2_0.created_at,o2_0.email,o2_0.name,o2_0.phone,o2_0.status,v1_0.seat_capacity,v1_0.status,v1_0.vehicle_type from trips te1_0 join routes r1_0 on r1_0.id=te1_0.route_id join locations o1_0 on o1_0.id=r1_0.origin_id join locations d1_0 on d1_0.id=r1_0.destination_id join vehicles v1_0 on v1_0.id=te1_0.vehicle_id join bus_operators o2_0 on o2_0.id=v1_0.operator_id where te1_0.status='SCHEDULED' and te1_0.departure_time>$1 and ($2=true or o1_0.id=$3) and ($4=true or d1_0.id=$5) and ($6=true or (te1_0.departure_time>=$7 and te1_0.departure_time<$8)) order by te1_0.departure_time,te1_0.id fetch first $9 rows only"

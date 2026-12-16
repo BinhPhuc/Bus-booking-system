@@ -1,0 +1,22 @@
+[
+  {
+    "pair": "history",
+    "side": "before",
+    "check": "verified_histories",
+    "users": 20,
+    "correct": true
+  },
+  {
+    "pair": "history",
+    "side": "before",
+    "check": "plan_history_data",
+    "ms": 1.344,
+    "rows": 572
+  },
+  {
+    "pair": "history",
+    "side": "before",
+    "check": "capture_history",
+    "correct": true
+  }
+]

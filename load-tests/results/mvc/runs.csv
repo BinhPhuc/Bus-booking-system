@@ -1,0 +1,201 @@
+stage,scenario,users,run,seconds,request,requests,errors,rps,p95_ms
+before,read_unfiltered,1,0,15,GET /api/trips,28,0,1.88,35
+before,read_unfiltered,1,0,15,GET /api/trips/{id},8,0,0.54,6
+before,read_unfiltered,1,0,15,Aggregated,36,0,2.42,35
+after,read_unfiltered,1,0,15,GET /api/trips,24,0,1.66,35
+after,read_unfiltered,1,0,15,GET /api/trips/{id},11,0,0.76,10
+after,read_unfiltered,1,0,15,Aggregated,35,0,2.42,35
+before,read_unfiltered,1,1,60,GET /api/trips,104,0,1.75,4
+before,read_unfiltered,1,1,60,GET /api/trips/{id},43,0,0.72,5
+before,read_unfiltered,1,1,60,Aggregated,147,0,2.47,5
+after,read_unfiltered,1,1,60,GET /api/trips,112,0,1.88,5
+after,read_unfiltered,1,1,60,GET /api/trips/{id},36,0,0.60,5
+after,read_unfiltered,1,1,60,Aggregated,148,0,2.48,5
+before,read_unfiltered,1,2,60,GET /api/trips,107,0,1.79,3
+before,read_unfiltered,1,2,60,GET /api/trips/{id},42,0,0.70,4
+before,read_unfiltered,1,2,60,Aggregated,149,0,2.49,4
+after,read_unfiltered,1,2,60,GET /api/trips,118,0,1.98,4
+after,read_unfiltered,1,2,60,GET /api/trips/{id},29,0,0.49,4
+after,read_unfiltered,1,2,60,Aggregated,147,0,2.47,4
+before,read_unfiltered,1,3,60,GET /api/trips,117,0,1.96,3
+before,read_unfiltered,1,3,60,GET /api/trips/{id},32,0,0.54,4
+before,read_unfiltered,1,3,60,Aggregated,149,0,2.50,3
+after,read_unfiltered,1,3,60,GET /api/trips,117,0,1.96,3
+after,read_unfiltered,1,3,60,GET /api/trips/{id},34,0,0.57,4
+after,read_unfiltered,1,3,60,Aggregated,151,0,2.53,4
+before,read_unfiltered,5,0,15,GET /api/trips,142,0,9.55,3
+before,read_unfiltered,5,0,15,GET /api/trips/{id},43,0,2.89,4
+before,read_unfiltered,5,0,15,Aggregated,185,0,12.44,4
+after,read_unfiltered,5,0,15,GET /api/trips,138,0,9.31,3
+after,read_unfiltered,5,0,15,GET /api/trips/{id},43,0,2.90,4
+after,read_unfiltered,5,0,15,Aggregated,181,0,12.21,3
+before,read_unfiltered,5,1,60,GET /api/trips,573,0,9.58,3
+before,read_unfiltered,5,1,60,GET /api/trips/{id},177,0,2.96,3
+before,read_unfiltered,5,1,60,Aggregated,750,0,12.54,3
+after,read_unfiltered,5,1,60,GET /api/trips,549,0,9.20,3
+after,read_unfiltered,5,1,60,GET /api/trips/{id},192,0,3.22,3
+after,read_unfiltered,5,1,60,Aggregated,741,0,12.41,3
+before,read_unfiltered,5,2,60,GET /api/trips,559,0,9.34,2
+before,read_unfiltered,5,2,60,GET /api/trips/{id},189,0,3.16,3
+before,read_unfiltered,5,2,60,Aggregated,748,0,12.50,3
+after,read_unfiltered,5,2,60,GET /api/trips,557,0,9.33,3
+after,read_unfiltered,5,2,60,GET /api/trips/{id},181,0,3.03,3
+after,read_unfiltered,5,2,60,Aggregated,738,0,12.36,3
+before,read_unfiltered,5,3,60,GET /api/trips,563,0,9.42,2
+before,read_unfiltered,5,3,60,GET /api/trips/{id},191,0,3.20,3
+before,read_unfiltered,5,3,60,Aggregated,754,0,12.62,2
+after,read_unfiltered,5,3,60,GET /api/trips,556,0,9.28,2
+after,read_unfiltered,5,3,60,GET /api/trips/{id},196,0,3.27,3
+after,read_unfiltered,5,3,60,Aggregated,752,0,12.56,2
+before,read_search,20,0,15,GET /api/trips/{id},178,0,11.99,3
+before,read_search,20,0,15,GET /api/trips?origin&destination&date,493,0,33.20,11
+before,read_search,20,0,15,Aggregated,671,0,45.19,6
+after,read_search,20,0,15,GET /api/trips/{id},167,0,11.24,3
+after,read_search,20,0,15,GET /api/trips?origin&destination&date,496,0,33.38,5
+after,read_search,20,0,15,Aggregated,663,0,44.61,5
+before,read_search,20,1,60,GET /api/trips/{id},711,0,11.88,2
+before,read_search,20,1,60,GET /api/trips?origin&destination&date,2215,0,37.00,3
+before,read_search,20,1,60,Aggregated,2926,0,48.88,3
+after,read_search,20,1,60,GET /api/trips/{id},712,0,11.90,2
+after,read_search,20,1,60,GET /api/trips?origin&destination&date,2214,0,36.99,3
+after,read_search,20,1,60,Aggregated,2926,0,48.89,3
+before,read_search,20,2,60,GET /api/trips/{id},698,0,11.66,2
+before,read_search,20,2,60,GET /api/trips?origin&destination&date,2200,0,36.76,3
+before,read_search,20,2,60,Aggregated,2898,0,48.42,3
+after,read_search,20,2,60,GET /api/trips/{id},755,0,12.61,2
+after,read_search,20,2,60,GET /api/trips?origin&destination&date,2135,0,35.65,3
+after,read_search,20,2,60,Aggregated,2890,0,48.26,3
+before,read_search,20,3,60,GET /api/trips/{id},731,0,12.21,2
+before,read_search,20,3,60,GET /api/trips?origin&destination&date,2173,0,36.30,3
+before,read_search,20,3,60,Aggregated,2904,0,48.51,3
+after,read_search,20,3,60,GET /api/trips/{id},737,0,12.32,2
+after,read_search,20,3,60,GET /api/trips?origin&destination&date,2169,0,36.25,3
+after,read_search,20,3,60,Aggregated,2906,0,48.57,3
+before,read_search,100,0,15,GET /api/trips/{id},653,0,43.86,3
+before,read_search,100,0,15,GET /api/trips?origin&destination&date,1973,0,132.52,4
+before,read_search,100,0,15,Aggregated,2626,0,176.38,4
+after,read_search,100,0,15,GET /api/trips/{id},653,0,43.87,3
+after,read_search,100,0,15,GET /api/trips?origin&destination&date,1952,0,131.13,4
+after,read_search,100,0,15,Aggregated,2605,0,174.99,4
+before,read_search,100,1,60,GET /api/trips/{id},3341,0,55.79,2
+before,read_search,100,1,60,GET /api/trips?origin&destination&date,10453,0,174.54,3
+before,read_search,100,1,60,Aggregated,13794,0,230.33,2
+after,read_search,100,1,60,GET /api/trips/{id},3453,0,57.66,2
+after,read_search,100,1,60,GET /api/trips?origin&destination&date,10394,0,173.57,2
+after,read_search,100,1,60,Aggregated,13847,0,231.24,2
+before,read_search,100,2,60,GET /api/trips/{id},3471,0,57.97,2
+before,read_search,100,2,60,GET /api/trips?origin&destination&date,10417,0,173.98,3
+before,read_search,100,2,60,Aggregated,13888,0,231.95,2
+after,read_search,100,2,60,GET /api/trips/{id},3453,0,57.66,2
+after,read_search,100,2,60,GET /api/trips?origin&destination&date,10390,0,173.50,2
+after,read_search,100,2,60,Aggregated,13843,0,231.16,2
+before,read_search,100,3,60,GET /api/trips/{id},3467,0,57.91,2
+before,read_search,100,3,60,GET /api/trips?origin&destination&date,10321,0,172.40,2
+before,read_search,100,3,60,Aggregated,13788,0,230.31,2
+after,read_search,100,3,60,GET /api/trips/{id},3448,0,57.59,2
+after,read_search,100,3,60,GET /api/trips?origin&destination&date,10397,0,173.65,2
+after,read_search,100,3,60,Aggregated,13845,0,231.24,2
+before,hot_trip,20,0,15,GET /api/trips/{id} (during hot trip),132,0,8.88,4
+before,hot_trip,20,0,15,POST /api/bookings (hot trip),524,0,35.26,21
+before,hot_trip,20,0,15,Aggregated,656,0,44.15,18
+after,hot_trip,20,0,15,GET /api/trips/{id} (during hot trip),131,0,8.82,5
+after,hot_trip,20,0,15,POST /api/bookings (hot trip),528,0,35.55,17
+after,hot_trip,20,0,15,Aggregated,659,0,44.37,15
+before,hot_trip,20,1,60,GET /api/trips/{id} (during hot trip),578,0,9.65,2
+before,hot_trip,20,1,60,POST /api/bookings (hot trip),2309,0,38.57,12
+before,hot_trip,20,1,60,Aggregated,2887,0,48.22,12
+after,hot_trip,20,1,60,GET /api/trips/{id} (during hot trip),582,0,9.72,2
+after,hot_trip,20,1,60,POST /api/bookings (hot trip),2286,0,38.19,12
+after,hot_trip,20,1,60,Aggregated,2868,0,47.91,11
+before,hot_trip,20,2,60,GET /api/trips/{id} (during hot trip),586,0,9.79,2
+before,hot_trip,20,2,60,POST /api/bookings (hot trip),2300,0,38.41,11
+before,hot_trip,20,2,60,Aggregated,2886,0,48.20,10
+after,hot_trip,20,2,60,GET /api/trips/{id} (during hot trip),594,0,9.92,2
+after,hot_trip,20,2,60,POST /api/bookings (hot trip),2326,0,38.85,10
+after,hot_trip,20,2,60,Aggregated,2920,0,48.77,10
+before,hot_trip,20,3,60,GET /api/trips/{id} (during hot trip),584,0,9.75,2
+before,hot_trip,20,3,60,POST /api/bookings (hot trip),2319,0,38.73,11
+before,hot_trip,20,3,60,Aggregated,2903,0,48.49,10
+after,hot_trip,20,3,60,GET /api/trips/{id} (during hot trip),576,0,9.62,2
+after,hot_trip,20,3,60,POST /api/bookings (hot trip),2305,0,38.49,11
+after,hot_trip,20,3,60,Aggregated,2881,0,48.11,10
+before,hot_trip,100,0,15,GET /api/trips/{id} (during hot trip),533,0,35.64,3
+before,hot_trip,100,0,15,POST /api/bookings (hot trip),1940,0,129.71,110
+before,hot_trip,100,0,15,Aggregated,2473,0,165.35,99
+after,hot_trip,100,0,15,GET /api/trips/{id} (during hot trip),531,0,35.49,3
+after,hot_trip,100,0,15,POST /api/bookings (hot trip),1943,0,129.88,120
+after,hot_trip,100,0,15,Aggregated,2474,0,165.37,110
+before,hot_trip,100,1,60,GET /api/trips/{id} (during hot trip),2755,0,45.94,2
+before,hot_trip,100,1,60,POST /api/bookings (hot trip),8744,0,145.81,190
+before,hot_trip,100,1,60,Aggregated,11499,0,191.76,180
+after,hot_trip,100,1,60,GET /api/trips/{id} (during hot trip),2783,0,46.41,2
+after,hot_trip,100,1,60,POST /api/bookings (hot trip),8775,0,146.35,210
+after,hot_trip,100,1,60,Aggregated,11558,0,192.76,190
+before,hot_trip,100,2,60,GET /api/trips/{id} (during hot trip),2765,0,45.95,2
+before,hot_trip,100,2,60,POST /api/bookings (hot trip),7354,59,122.20,440
+before,hot_trip,100,2,60,Aggregated,10119,59,168.15,300
+after,hot_trip,100,2,60,GET /api/trips/{id} (during hot trip),2761,0,45.86,2
+after,hot_trip,100,2,60,POST /api/bookings (hot trip),7375,56,122.49,490
+after,hot_trip,100,2,60,Aggregated,10136,56,168.35,440
+before,hot_trip,100,3,60,GET /api/trips/{id} (during hot trip),2758,0,45.98,2
+before,hot_trip,100,3,60,POST /api/bookings (hot trip),8866,17,147.79,190
+before,hot_trip,100,3,60,Aggregated,11624,17,193.77,180
+after,hot_trip,100,3,60,GET /api/trips/{id} (during hot trip),2752,0,45.87,2
+after,hot_trip,100,3,60,POST /api/bookings (hot trip),8865,19,147.77,210
+after,hot_trip,100,3,60,Aggregated,11617,19,193.64,190
+before,hot_trip,400,0,15,GET /api/trips/{id} (during hot trip),2085,0,135.32,22
+before,hot_trip,400,0,15,POST /api/bookings (hot trip),3943,1772,255.90,550
+before,hot_trip,400,0,15,Aggregated,6028,1772,391.22,550
+after,hot_trip,400,0,15,GET /api/trips/{id} (during hot trip),2087,0,135.41,21
+after,hot_trip,400,0,15,POST /api/bookings (hot trip),3958,1765,256.80,580
+after,hot_trip,400,0,15,Aggregated,6045,1765,392.20,560
+before,hot_trip,400,1,60,GET /api/trips/{id} (during hot trip),11068,0,183.21,4
+before,hot_trip,400,1,60,POST /api/bookings (hot trip),19647,10544,325.22,540
+before,hot_trip,400,1,60,Aggregated,30715,10544,508.43,540
+after,hot_trip,400,1,60,GET /api/trips/{id} (during hot trip),11036,0,182.70,4
+after,hot_trip,400,1,60,POST /api/bookings (hot trip),19620,10489,324.82,560
+after,hot_trip,400,1,60,Aggregated,30656,10489,507.52,540
+before,hot_trip,400,2,60,GET /api/trips/{id} (during hot trip),11030,0,182.56,4
+before,hot_trip,400,2,60,POST /api/bookings (hot trip),19655,10156,325.32,540
+before,hot_trip,400,2,60,Aggregated,30685,10156,507.88,540
+after,hot_trip,400,2,60,GET /api/trips/{id} (during hot trip),11066,0,183.16,4
+after,hot_trip,400,2,60,POST /api/bookings (hot trip),19645,10142,325.16,550
+after,hot_trip,400,2,60,Aggregated,30711,10142,508.33,540
+before,hot_trip,400,3,60,GET /api/trips/{id} (during hot trip),11086,0,183.47,3
+before,hot_trip,400,3,60,POST /api/bookings (hot trip),19741,10962,326.71,550
+before,hot_trip,400,3,60,Aggregated,30827,10962,510.19,550
+after,hot_trip,400,3,60,GET /api/trips/{id} (during hot trip),11080,0,183.35,4
+after,hot_trip,400,3,60,POST /api/bookings (hot trip),19722,10932,326.36,550
+after,hot_trip,400,3,60,Aggregated,30802,10932,509.72,540
+before,register_smtp_ok,20,0,15,POST /api/auth/register,555,0,37.18,190
+before,register_smtp_ok,20,0,15,Aggregated,555,0,37.18,190
+after,register_smtp_ok,20,0,15,POST /api/auth/register,552,0,36.97,200
+after,register_smtp_ok,20,0,15,Aggregated,552,0,36.97,200
+before,register_smtp_ok,20,1,60,POST /api/auth/register,2382,0,39.76,140
+before,register_smtp_ok,20,1,60,Aggregated,2382,0,39.76,140
+after,register_smtp_ok,20,1,60,POST /api/auth/register,2421,0,40.42,130
+after,register_smtp_ok,20,1,60,Aggregated,2421,0,40.42,130
+before,register_smtp_ok,20,2,60,POST /api/auth/register,2427,0,40.48,130
+before,register_smtp_ok,20,2,60,Aggregated,2427,0,40.48,130
+after,register_smtp_ok,20,2,60,POST /api/auth/register,2422,0,40.39,130
+after,register_smtp_ok,20,2,60,Aggregated,2422,0,40.39,130
+before,register_smtp_ok,20,3,60,POST /api/auth/register,2417,0,40.33,130
+before,register_smtp_ok,20,3,60,Aggregated,2417,0,40.33,130
+after,register_smtp_ok,20,3,60,POST /api/auth/register,2433,0,40.58,120
+after,register_smtp_ok,20,3,60,Aggregated,2433,0,40.58,120
+before,register_smtp_hang,20,0,15,POST /api/auth/register,563,0,37.79,140
+before,register_smtp_hang,20,0,15,Aggregated,563,0,37.79,140
+after,register_smtp_hang,20,0,15,POST /api/auth/register,566,0,37.89,120
+after,register_smtp_hang,20,0,15,Aggregated,566,0,37.89,120
+before,register_smtp_hang,20,1,60,POST /api/auth/register,2443,0,40.75,110
+before,register_smtp_hang,20,1,60,Aggregated,2443,0,40.75,110
+after,register_smtp_hang,20,1,60,POST /api/auth/register,2463,0,41.10,120
+after,register_smtp_hang,20,1,60,Aggregated,2463,0,41.10,120
+before,register_smtp_hang,20,2,60,POST /api/auth/register,2440,0,40.70,130
+before,register_smtp_hang,20,2,60,Aggregated,2440,0,40.70,130
+after,register_smtp_hang,20,2,60,POST /api/auth/register,2441,0,40.72,120
+after,register_smtp_hang,20,2,60,Aggregated,2441,0,40.72,120
+before,register_smtp_hang,20,3,60,POST /api/auth/register,2429,0,40.55,130
+before,register_smtp_hang,20,3,60,Aggregated,2429,0,40.55,130
+after,register_smtp_hang,20,3,60,POST /api/auth/register,2445,0,40.79,120
+after,register_smtp_hang,20,3,60,Aggregated,2445,0,40.79,120

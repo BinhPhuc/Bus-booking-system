@@ -1,0 +1,4 @@
+{"run": 0, "trip_id": 100002, "requests": 1000, "statuses": {"created": 40, "sold_out": 960}, "seats_left": 0, "select_for_update": 1000, "rps": 733.14, "success_rps": 29.33, "p95_ms": 1336.51, "sellout_ms": 290.41, "unexpected_pct": 0.0}
+{"run": 1, "trip_id": 100003, "requests": 1000, "statuses": {"created": 40, "sold_out": 960}, "seats_left": 0, "select_for_update": 1000, "rps": 897.56, "success_rps": 35.9, "p95_ms": 1086.93, "sellout_ms": 209.92, "unexpected_pct": 0.0}
+{"run": 2, "trip_id": 100004, "requests": 1000, "statuses": {"created": 40, "sold_out": 960}, "seats_left": 0, "select_for_update": 1000, "rps": 1028.5, "success_rps": 41.14, "p95_ms": 944.94, "sellout_ms": 199.27, "unexpected_pct": 0.0}
+{"run": 3, "trip_id": 100005, "requests": 1000, "statuses": {"created": 40, "sold_out": 960}, "seats_left": 0, "select_for_update": 1000, "rps": 845.14, "success_rps": 33.81, "p95_ms": 1156.78, "sellout_ms": 301.84, "unexpected_pct": 0.0}

@@ -1,0 +1,41 @@
+pair,side,scenario,vu,run,query_id,calls,exec_ms,rows,sql
+outbox,after,smtp_ok,20,0,-1130596027346982352,331,18.581435,331,"select ue1_0.id,ue1_0.created_at,ue1_0.email,ue1_0.email_verified,ue1_0.full_name,ue1_0.password,ue1_0.phone,ue1_0.role_id,ue1_0.status,ue1_0.updated_at from users ue1_0 where ue1_0.id=$1"
+outbox,after,smtp_ok,20,0,-342892252376120322,150,7.091892999999997,150,"SELECT email, email_verified, status FROM users WHERE id = $1 FOR UPDATE"
+outbox,after,smtp_ok,20,0,-1878029170740455318,331,9.32416999999999,331,"select re1_0.id,re1_0.name from roles re1_0 where re1_0.id=$1"
+outbox,after,smtp_ok,20,0,-2276102865677474969,331,7.988430999999998,0,select ue1_0.id from users ue1_0 where ue1_0.email=$1 fetch first $2 rows only
+outbox,after,smtp_ok,20,0,8565128636141228282,331,8.612726000000004,331,"select re1_0.id,re1_0.name from roles re1_0 where re1_0.name=$1"
+outbox,after,smtp_ok,20,0,2567264992279746490,151,7.000006999999998,150,"SELECT user_id, attempts FROM email_outbox
+WHERE next_attempt_at <= $1 AND attempts < $2
+ORDER BY next_attempt_at
+LIMIT $3
+FOR UPDATE SKIP LOCKED"
+outbox,after,smtp_ok,20,1,-1130596027346982352,1591,47.38233100000007,1591,"select ue1_0.id,ue1_0.created_at,ue1_0.email,ue1_0.email_verified,ue1_0.full_name,ue1_0.password,ue1_0.phone,ue1_0.role_id,ue1_0.status,ue1_0.updated_at from users ue1_0 where ue1_0.id=$1"
+outbox,after,smtp_ok,20,1,-342892252376120322,869,38.523186,869,"SELECT email, email_verified, status FROM users WHERE id = $1 FOR UPDATE"
+outbox,after,smtp_ok,20,1,-1878029170740455318,1591,30.194535000000023,1591,"select re1_0.id,re1_0.name from roles re1_0 where re1_0.id=$1"
+outbox,after,smtp_ok,20,1,-2276102865677474969,1591,42.977333000000016,0,select ue1_0.id from users ue1_0 where ue1_0.email=$1 fetch first $2 rows only
+outbox,after,smtp_ok,20,1,8565128636141228282,1591,42.215332999999966,1591,"select re1_0.id,re1_0.name from roles re1_0 where re1_0.name=$1"
+outbox,after,smtp_ok,20,1,2567264992279746490,869,48.71628799999999,869,"SELECT user_id, attempts FROM email_outbox
+WHERE next_attempt_at <= $1 AND attempts < $2
+ORDER BY next_attempt_at
+LIMIT 1
+FOR UPDATE SKIP LOCKED"
+outbox,after,smtp_ok,20,2,-1130596027346982352,1706,46.438344,1706,"select ue1_0.id,ue1_0.created_at,ue1_0.email,ue1_0.email_verified,ue1_0.full_name,ue1_0.password,ue1_0.phone,ue1_0.role_id,ue1_0.status,ue1_0.updated_at from users ue1_0 where ue1_0.id=$1"
+outbox,after,smtp_ok,20,2,-342892252376120322,1031,46.257569000000004,1031,"SELECT email, email_verified, status FROM users WHERE id = $1 FOR UPDATE"
+outbox,after,smtp_ok,20,2,-1878029170740455318,1706,27.546654999999976,1706,"select re1_0.id,re1_0.name from roles re1_0 where re1_0.id=$1"
+outbox,after,smtp_ok,20,2,-2276102865677474969,1706,43.38103300000002,0,select ue1_0.id from users ue1_0 where ue1_0.email=$1 fetch first $2 rows only
+outbox,after,smtp_ok,20,2,8565128636141228282,1706,40.099682999999985,1706,"select re1_0.id,re1_0.name from roles re1_0 where re1_0.name=$1"
+outbox,after,smtp_ok,20,2,2567264992279746490,1031,57.360829,1031,"SELECT user_id, attempts FROM email_outbox
+WHERE next_attempt_at <= $1 AND attempts < $2
+ORDER BY next_attempt_at
+LIMIT 1
+FOR UPDATE SKIP LOCKED"
+outbox,after,smtp_ok,20,3,-1130596027346982352,1742,44.54188300000001,1742,"select ue1_0.id,ue1_0.created_at,ue1_0.email,ue1_0.email_verified,ue1_0.full_name,ue1_0.password,ue1_0.phone,ue1_0.role_id,ue1_0.status,ue1_0.updated_at from users ue1_0 where ue1_0.id=$1"
+outbox,after,smtp_ok,20,3,-342892252376120322,1069,46.54222699999995,1069,"SELECT email, email_verified, status FROM users WHERE id = $1 FOR UPDATE"
+outbox,after,smtp_ok,20,3,-1878029170740455318,1742,25.132323000000003,1742,"select re1_0.id,re1_0.name from roles re1_0 where re1_0.id=$1"
+outbox,after,smtp_ok,20,3,-2276102865677474969,1742,46.979841000000064,0,select ue1_0.id from users ue1_0 where ue1_0.email=$1 fetch first $2 rows only
+outbox,after,smtp_ok,20,3,8565128636141228282,1742,40.00489,1742,"select re1_0.id,re1_0.name from roles re1_0 where re1_0.name=$1"
+outbox,after,smtp_ok,20,3,2567264992279746490,1069,58.72347900000001,1069,"SELECT user_id, attempts FROM email_outbox
+WHERE next_attempt_at <= $1 AND attempts < $2
+ORDER BY next_attempt_at
+LIMIT 1
+FOR UPDATE SKIP LOCKED"

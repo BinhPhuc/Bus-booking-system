@@ -1,0 +1,30 @@
+[
+  {
+    "pair": "redis_read_breaker",
+    "side": "before",
+    "check": "healthy_400",
+    "seat_mismatches": 0,
+    "pending_cancellations": 0
+  },
+  {
+    "pair": "redis_read_breaker",
+    "side": "before",
+    "check": "timeout_400",
+    "seat_mismatches": 0,
+    "pending_cancellations": 0
+  },
+  {
+    "pair": "redis_read_breaker",
+    "side": "before",
+    "check": "offline_400",
+    "seat_mismatches": 0,
+    "pending_cancellations": 0
+  },
+  {
+    "pair": "redis_read_breaker",
+    "side": "before",
+    "check": "recovery_400",
+    "seat_mismatches": 0,
+    "pending_cancellations": 0
+  }
+]

@@ -13,7 +13,7 @@
 #
 # Size (defaults: 100000 trips, about 300000 bookings, 500 users):
 #   TRIPS=100000 MAX_BOOKINGS=6 USERS=500 ROUTES=300 LOCATIONS=40 VEHICLES=500
-#   HOT_TRIPS=5 HOT_CAPACITY=1000000
+#   HOT_TRIPS=5 HOT_CAPACITY=1000000 EXTRA_HOT_CAPACITY=40 (optional, for seat_burst.py)
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -48,7 +48,8 @@ generate() {
         -v trips="${TRIPS:-100000}" \
         -v max_bookings="${MAX_BOOKINGS:-6}" \
         -v hot_trips="${HOT_TRIPS:-5}" \
-        -v hot_capacity="${HOT_CAPACITY:-1000000}"
+        -v hot_capacity="${HOT_CAPACITY:-1000000}" \
+        -v extra_hot_capacity="${EXTRA_HOT_CAPACITY:-${HOT_CAPACITY:-1000000}}"
 
     mkdir -p "$out_dir"
     # shellcheck disable=SC2086
