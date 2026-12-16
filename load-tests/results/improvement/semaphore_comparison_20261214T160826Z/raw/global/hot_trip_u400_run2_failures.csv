@@ -1,0 +1,2 @@
+Method,Name,Error,Occurrences,First Seen,Last Seen
+POST,POST /api/bookings (hot trip),CatchResponseError('HTTP 503'),6300,2026-12-14T16:21:37Z,2026-12-14T16:22:31Z

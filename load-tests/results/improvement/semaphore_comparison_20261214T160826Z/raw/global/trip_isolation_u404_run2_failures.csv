@@ -1,0 +1,4 @@
+Method,Name,Error,Occurrences,First Seen,Last Seen
+POST,POST booking B,CatchResponseError('HTTP 503'),51,2026-12-14T16:28:40Z,2026-12-14T16:29:30Z
+POST,POST booking A,CatchResponseError('HTTP 503'),8804,2026-12-14T16:28:36Z,2026-12-14T16:29:31Z
+DELETE,DELETE booking B,CatchResponseError('HTTP 503'),45,2026-12-14T16:28:41Z,2026-12-14T16:29:30Z

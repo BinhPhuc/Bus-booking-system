@@ -1,0 +1,29 @@
+[2026-12-14 16:22:35,301] 7c3a776d0251/INFO/locust.main: Starting Locust 2.47.0
+[2026-12-14 16:22:35,302] 7c3a776d0251/INFO/locust.main: Run time limit set to 60 seconds
+[2026-12-14 16:22:35,303] 7c3a776d0251/INFO/locust.runners: Ramping to 400 users at a rate of 40.00 per second
+[2026-12-14 16:22:44,323] 7c3a776d0251/INFO/locust.runners: All users spawned: {"BackgroundReader": 80, "HotTripBookingUser": 320} (400 total users)
+[2026-12-14 16:22:55,320] 7c3a776d0251/WARNING/root: CPU usage above 90%! This may constrain your throughput and may even give inconsistent response time measurements! See https://docs.locust.io/en/stable/running-distributed.html for how to distribute the load over multiple CPU cores or machines
+[2026-12-14 16:23:34,968] 7c3a776d0251/INFO/locust.main: --run-time limit reached, shutting down
+[2026-12-14 16:23:35,539] 7c3a776d0251/WARNING/locust.runners: CPU usage was too high at some point during the test! See https://docs.locust.io/en/stable/running-distributed.html for how to distribute the load over multiple CPU cores or machines
+[2026-12-14 16:23:35,539] 7c3a776d0251/INFO/locust.main: Shutting down (exit code 1)
+Type     Name                                                                          # reqs      # fails |    Avg     Min     Max    Med |   req/s  failures/s
+--------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
+GET      GET /api/trips/{id} (during hot trip)                                          10054     0(0.00%) |     32       2     186     29 |  166.91        0.00
+POST     POST /api/bookings (hot trip)                                                  19103 5858(30.67%) |    523       7     934    540 |  317.14       97.25
+--------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
+         Aggregated                                                                     29157 5858(20.09%) |    354       2     934    530 |  484.05       97.25
+
+Response time percentiles (approximated)
+Type     Name                                                                                  50%    66%    75%    80%    90%    95%    98%    99%  99.9% 99.99%   100% # reqs
+--------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
+GET      GET /api/trips/{id} (during hot trip)                                                  29     38     44     48     60     75     97    110    160    190    190  10054
+POST     POST /api/bookings (hot trip)                                                         540    550    560    560    580    600    620    630    690    830    930  19103
+--------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
+         Aggregated                                                                            530    540    550    550    570    590    610    620    680    810    930  29157
+
+Error report
+# occurrences      Error                                                                                               
+------------------|---------------------------------------------------------------------------------------------------------------------------------------------
+5858               POST POST /api/bookings (hot trip): HTTP 503                                                        
+------------------|---------------------------------------------------------------------------------------------------------------------------------------------
+
