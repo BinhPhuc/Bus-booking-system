@@ -137,9 +137,3 @@ So sánh với phiên bản cache 079c111. Ba ca *_cold chỉ ghi độ trễ c�
 | cache | eviction | invalidated | — | true |
 | cache | eviction | correct | true | true |
 
-## Lưu ý khi đọc kết quả
-
-- after · common_400 · verified chưa đạt
-- before · common_400 · verified chưa đạt
-
-Đọc mã HTTP, số mẫu và số liệu từng lượt trong runs.csv. Xem SQL theo từng lượt trong sql.csv nếu có truy vấn SELECT. Không cộng dòng ALL với từng thao tác.

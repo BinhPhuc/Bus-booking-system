@@ -138,10 +138,3 @@ Dùng user_selects_per_req ở single_user và many_users để đánh giá số
 | principal | history_recovery | requests | 8919 | 8914 |
 | principal | history_recovery | successful | 8919 | 8914 |
 | principal | history_recovery | correct | true | true |
-
-## Lưu ý khi đọc kết quả
-
-- after · common_400 · verified chưa đạt
-- before · common_400 · verified chưa đạt
-
-Đọc mã HTTP, số mẫu và số liệu từng lượt trong runs.csv. Xem SQL theo từng lượt trong sql.csv nếu có truy vấn SELECT. Không cộng dòng ALL với từng thao tác.

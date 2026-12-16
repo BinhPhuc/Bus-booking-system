@@ -122,12 +122,3 @@ Hai chế độ SMTP dùng dữ liệu và worker riêng. Thời gian gửi tín
 | outbox | hang | drain_seconds | — | 205.41 |
 | outbox | hang | observation_seconds | — | 205.41 |
 | outbox | hang | delivery_complete | false | true |
-
-## Lưu ý khi đọc kết quả
-
-- Có lượt không nhận được phản hồi như kỳ vọng
-- after · common_400 · verified chưa đạt
-- before · common_400 · verified chưa đạt
-- before · hang · delivery_complete chưa đạt
-
-Đọc mã HTTP, số mẫu và số liệu từng lượt trong runs.csv. Xem SQL theo từng lượt trong sql.csv nếu có truy vấn SELECT. Không cộng dòng ALL với từng thao tác.

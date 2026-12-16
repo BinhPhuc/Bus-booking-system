@@ -616,14 +616,3 @@ So sánh từng trạng thái Redis ở cùng mức VU. Xem lượt đầu trong
 | redis_read_breaker | circuit_400 | opened | — | true |
 | redis_read_breaker | circuit_400 | recovered | — | true |
 | redis_read_breaker | circuit_400 | metrics_available | — | true |
-
-## Lưu ý khi đọc kết quả
-
-- after · common_400 · verified chưa đạt
-- after · offline_100 · kiểm tra ghế và lượt hủy còn chờ
-- after · offline_400 · kiểm tra ghế và lượt hủy còn chờ
-- after · timeout_100 · kiểm tra ghế và lượt hủy còn chờ
-- after · timeout_400 · kiểm tra ghế và lượt hủy còn chờ
-- before · common_400 · verified chưa đạt
-
-Đọc mã HTTP, số mẫu và số liệu từng lượt trong runs.csv. Xem SQL theo từng lượt trong sql.csv nếu có truy vấn SELECT. Không cộng dòng ALL với từng thao tác.

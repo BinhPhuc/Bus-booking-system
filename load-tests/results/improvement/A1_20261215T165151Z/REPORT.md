@@ -246,17 +246,3 @@ Hai vế catalog khác cả phân trang, index và bộ lọc chuyến. Lịch s
 | history | plan_history_count | ms | — | 0.177 |
 | history | plan_history_count | rows | — | 1 |
 
-## Lưu ý khi đọc kết quả
-
-- after · capture_trip · correct chưa đạt
-- after · capture_user · correct chưa đạt
-- after · common_400 · verified chưa đạt
-- after · plan_trip_unsupported · correct chưa đạt
-- after · plan_user_unsupported · correct chưa đạt
-- before · capture_trip · correct chưa đạt
-- before · capture_user · correct chưa đạt
-- before · common_400 · verified chưa đạt
-- before · plan_trip_unsupported · correct chưa đạt
-- before · plan_user_unsupported · correct chưa đạt
-
-Đọc mã HTTP, số mẫu và số liệu từng lượt trong runs.csv. Xem SQL theo từng lượt trong sql.csv nếu có truy vấn SELECT. Không cộng dòng ALL với từng thao tác.

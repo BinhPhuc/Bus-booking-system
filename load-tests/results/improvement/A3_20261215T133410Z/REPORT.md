@@ -328,10 +328,3 @@ ok_rps và p95_ok_ms chỉ tính thao tác thành công. Riêng burst, 409 có m
 | contention | burst_3 | overloaded | 0 | 28 |
 | contention | burst_3 | responses | 1000 | 1000 |
 | contention | burst_3 | correct | true | true |
-
-## Lưu ý khi đọc kết quả
-
-- after · common_400 · verified chưa đạt
-- after · trip_isolation_404 · kiểm tra ghế và lượt hủy còn chờ
-
-Đọc mã HTTP, số mẫu và số liệu từng lượt trong runs.csv. Xem SQL theo từng lượt trong sql.csv nếu có truy vấn SELECT. Không cộng dòng ALL với từng thao tác.
