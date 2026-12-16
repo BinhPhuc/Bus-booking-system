@@ -1,14 +1,200 @@
-## Các thay đổi đã triển khai và dự kiến
+# Báo cáo cải tiến kiến trúc hệ thống đặt vé xe khách
 
-| Mục | Vấn đề | Cách xử lý trên nhánh đang rà soát | Cách kiểm chứng |
-| --- | --- | --- | --- |
-| A1 · Phân trang và index | Danh sách lớn khiến phản hồi nặng và truy vấn chậm. | **Đã triển khai.** [V17](src/main/resources/db/migration/V17__index_trip_and_booking_lookups.sql) thêm 4 index cho chuyến và vé. Tìm chuyến chỉ trả chuyến `SCHEDULED` chưa khởi hành. Tìm chuyến, [lịch sử vé cá nhân](requests/booking.http) và 6 danh sách quản trị hỗ trợ `page` và `limit`. Lịch sử vé mặc định `page=0&limit=20`, tối đa 100 vé/trang. | Benchmark |
-| A2 · Cache đọc | Đọc lặp cùng dữ liệu vẫn truy vấn PostgreSQL. | **Đã triển khai.** [Spring Cache và Redis](src/main/java/com/example/busbooking/config/RedisCacheConfig.java) lưu danh sách địa điểm không có từ khóa 24 giờ và kết quả tìm chuyến theo bộ lọc, trang, kích thước trang 45 giây. Xóa cache địa điểm sau khi thêm, sửa, xóa thành công. PostgreSQL xác nhận số ghế khi đặt. | Benchmark |
-| A3 · Tranh chấp đặt vé | Chờ khóa trên một chuyến có thể chiếm hết kết nối của các API khác. | **Đã triển khai.** Mỗi backend mặc định dùng [Semaphore](src/main/java/com/example/busbooking/filter/BookingConcurrencyLimiter.java) cho tối đa 6 thao tác đặt hoặc hủy đồng thời, pool 10 kết nối. Quá 500 ms chờ lượt hoặc 2 giây chờ khóa thì trả `503`. Khóa dòng chuyến, cập nhật ghế và vé trong cùng giao dịch. | Benchmark |
-| A4 · Chống đặt trùng | Gửi lại yêu cầu sau khi mất phản hồi có thể trừ ghế hai lần. | **Đã triển khai.** `POST /api/bookings` nhận `Idempotency-Key` tùy chọn. Cùng người dùng, khóa và nội dung thì trả lại vé cũ. Đổi nội dung với cùng khóa thì trả `409`. | Demo |
-| A5 · Giám sát và log | Khó xác định nguyên nhân gây chậm và truy vết yêu cầu. | **Đã triển khai.** Prometheus thu thập số liệu Actuator và Micrometer từ hai backend. [Grafana](monitoring/README.md) hiển thị RPS, p95, 5xx và HikariCP. Tra `X-Correlation-ID` trong trường `correlationId` của log JSON đã che dữ liệu nhạy cảm. | Demo |
-| A6 · Giới hạn xác thực | Hai backend từng đếm riêng và nhận IP của nginx. | **Đã triển khai.** nginx ghi đè `X-Forwarded-For`. Bộ lọc trước JWT dùng Redis đếm theo IP và API đăng ký, đăng nhập, xác minh, gửi lại mã. [Vượt hạn mức](requests/rate-limit.http) trả `429`. Redis lỗi hoặc [Circuit Breaker của A6](src/main/java/com/example/busbooking/security/ratelimit/AuthRequestRateLimiter.java) mở thì trả `503` kèm `Retry-After: 5`. | Demo |
-| A7 · Triển khai và CI | Một backend dừng có thể làm gián đoạn dịch vụ. Thiếu kiểm thử tự động. | **Đã triển khai.** [Compose](compose.app.yaml) chạy Flyway riêng, chờ hai backend sẵn sàng rồi khởi động nginx. [GitHub Actions](.github/workflows/ci.yml) chạy test trước khi build Docker image. | Demo |
-| B1 · Email outbox | Đăng ký phải chờ SMTP và có thể báo lỗi dù tài khoản đã tạo. | **Đã triển khai.** Đăng ký và gửi lại mã ghi `email_outbox` cùng giao dịch với dữ liệu xác minh. Worker gửi OTP và thử lại khi SMTP lỗi. | Benchmark và demo |
-| B2 · Cache người dùng | Mỗi yêu cầu có JWT hợp lệ đều đọc lại bảng người dùng. | **Đã triển khai.** [CurrentUserLoader](src/main/java/com/example/busbooking/security/CurrentUserLoader.java) lưu thông tin theo ID trong Redis mặc định 60 giây. Đổi quyền thành công thì xóa cache. Thiếu dữ liệu hoặc đọc Redis lỗi thì kiểm tra tài khoản và quyền tại PostgreSQL. | Benchmark |
-| B3 · Circuit Breaker cho Redis đọc | Khi Redis chậm hoặc mất kết nối, nhiều yêu cầu cùng chờ timeout rồi dồn xuống PostgreSQL. | **Dự kiến · Bình phụ trách.** Tạm ngắt các lần gọi Redis cho cache tìm chuyến, địa điểm (A2) và thông tin người dùng (B2). Giới hạn số truy vấn dự phòng đồng thời và thăm dò Redis để khôi phục cache. | Benchmark và demo |
+## 1. Các vấn đề của pha 1
+
+- Danh sách chuyến và lịch sử vé quá lớn, tìm chuyến chậm.
+- Hệ thống truy vấn lại cùng dữ liệu khi người dùng tìm chuyến hoặc xem địa điểm.
+- Mỗi yêu cầu có JWT hợp lệ vẫn phải đọc lại tài khoản từ PostgreSQL.
+- Nhiều người đặt cùng một chuyến có thể làm chậm các thao tác khác.
+- Gửi lại yêu cầu đặt vé có thể tạo vé trùng và trừ ghế hai lần.
+- Đăng ký tài khoản phải chờ gửi email OTP.
+- Dịch vụ phụ thuộc vào một backend duy nhất.
+- Nhóm chưa tự động chạy kiểm thử khi mã nguồn thay đổi.
+- Bộ đếm yêu cầu xác thực chỉ có hiệu lực trên từng backend.
+- Nhóm khó truy vết yêu cầu và xác định nguyên nhân hệ thống phản hồi chậm.
+
+## 2. Các cải tiến trong pha 2
+
+### 2.1. Phân trang và tối ưu truy vấn
+
+**Vấn đề ở pha 1:**
+
+Hệ thống trả toàn bộ danh sách chuyến hoặc lịch sử vé trong một lần, dù người dùng chỉ xem vài kết quả đầu tiên. Khi số chuyến tăng, việc tìm theo tuyến và ngày cũng chậm hơn.
+
+**Phương pháp:**
+
+Hệ thống chia danh sách chuyến, lịch sử vé và các danh sách quản trị thành từng trang. Khi tìm chuyến, người dùng chỉ thấy các chuyến đã lên lịch và chưa khởi hành. Nhóm bổ sung chỉ mục trong PostgreSQL để tăng tốc tra cứu chuyến và vé.
+
+**Kết quả thực nghiệm**
+
+| Kịch bản | Chỉ số | Trước | Sau |
+|---|---|---:|---:|
+| Xem danh sách chuyến không lọc (5 người) | Dung lượng phản hồi trung bình | 46,6 MB | **9,4 kB** |
+| Xem danh sách chuyến không lọc (5 người) | Thời gian phản hồi p95 | 8,23 giây | **46,96 ms** |
+| Tìm chuyến theo tuyến và ngày (100 người) | Thời gian phản hồi p95 | 881,04 ms | **29,92 ms** |
+| Xem lịch sử vé (20 người) | Dung lượng phản hồi trung bình | 123 kB | **4,37 kB** |
+
+### 2.2. Lưu kết quả tìm chuyến và danh sách địa điểm trên Redis
+
+**Vấn đề ở pha 1:**
+
+Mỗi lần người dùng tìm lại chuyến với cùng bộ lọc hoặc mở lại danh sách địa điểm, hệ thống đều truy vấn PostgreSQL dù dữ liệu chưa thay đổi.
+
+**Phương pháp:**
+
+Hệ thống lưu kết quả tìm chuyến theo bộ lọc và trang trong **45 giây**. Với danh sách địa điểm không có từ khóa tìm kiếm, thời gian lưu là **24 giờ**. Khi địa điểm thay đổi, hệ thống xóa bản lưu để lần đọc tiếp theo lấy dữ liệu mới.
+
+**Kết quả thực nghiệm**
+
+20 người dùng đồng thời.
+
+| Kịch bản | Chỉ số | Trước | Sau |
+|---|---|---:|---:|
+| Tìm lại chuyến với cùng bộ lọc | Số truy vấn đọc PostgreSQL trung bình mỗi yêu cầu | 2,02 | **0,022** |
+| Tìm lại chuyến với cùng bộ lọc | Thời gian phản hồi p95 | 6,63 ms | **2,98 ms** |
+| Mở lại danh sách địa điểm | Số truy vấn đọc PostgreSQL trung bình mỗi yêu cầu | 1,02 | **0,020** |
+
+### 2.3. Lưu tạm thông tin người dùng đã xác thực trên Redis
+
+**Vấn đề ở pha 1:**
+
+Sau khi xác thực JWT, hệ thống vẫn đọc lại tài khoản và quyền từ PostgreSQL cho từng yêu cầu. Khi một người dùng thao tác liên tiếp, cơ sở dữ liệu phải lặp lại cùng một truy vấn.
+
+**Phương pháp:**
+
+Sau khi kiểm tra JWT, hệ thống dùng lại thông tin tài khoản và quyền đã lưu trên Redis trong tối đa **60 giây**. Khi quyền thay đổi, hệ thống xóa bản lưu cũ. Nếu Redis không có dữ liệu hoặc gặp sự cố, hệ thống đọc từ PostgreSQL.
+
+**Kết quả thực nghiệm**
+
+- **Xem chi tiết chuyến**: Với 100 người dùng đồng thời luân phiên sử dụng 480 tài khoản, số lần tra cứu tài khoản tại PostgreSQL **giảm 96,8%**, từ 1.000 xuống khoảng 32 lần trên mỗi 1.000 yêu cầu.
+- **Tải hỗn hợp**: Với 100 người dùng đồng thời, thời gian phản hồi p95 **giảm 13,1%**, từ 103,42 ms xuống 89,87 ms. Hệ thống xử lý 262,26 yêu cầu/giây với **0% lỗi**.
+- **Khi Redis ngừng hoạt động**: Với 20 người dùng đồng thời, **1.521/1.521 yêu cầu** xem lịch sử đặt vé đều thành công.
+
+### 2.4. Circuit Breaker cho luồng đọc Redis
+
+**Vấn đề ở pha 1:**
+
+Mọi lượt tra cứu đều phụ thuộc vào PostgreSQL. Khi nhóm bổ sung Redis ở pha 2 để giảm tải, một rủi ro mới xuất hiện. Nếu Redis bị treo, nhiều yêu cầu phải chờ đến khi hết hạn rồi cùng lúc chuyển sang PostgreSQL.
+
+**Phương pháp:**
+
+Khi Redis lỗi liên tiếp, Circuit Breaker tạm ngắt các lượt đọc qua Redis. Hệ thống giới hạn số truy vấn dự phòng chạy đồng thời trên PostgreSQL và định kỳ thử kết nối lại để tự động dùng Redis khi dịch vụ phục hồi.
+
+**Kết quả thực nghiệm**
+
+20 người dùng đồng thời.
+
+| Trạng thái Redis | Chỉ số | Trước | Sau |
+|---|---|---:|---:|
+| Bị treo | Thời gian phản hồi p95 của yêu cầu thành công | 4,01 giây | **7,82 ms** |
+| Bị treo | Số yêu cầu thành công mỗi giây | 6,3 | **53,1** |
+| Mất kết nối | Thời gian phản hồi p95 của yêu cầu thành công | 4,01 giây | **7,69 ms** |
+| Phục hồi | Số lượt đọc dự phòng | Chưa có số đo | **0** |
+
+### 2.5. Giới hạn số lượt đặt và hủy vé đồng thời bằng Semaphore
+
+**Vấn đề ở pha 1:**
+
+Khi nhiều người đặt cùng một chuyến, các yêu cầu vẫn giữ kết nối PostgreSQL trong lúc chờ đến lượt cập nhật số ghế. Nếu hết kết nối, ngay cả người chỉ xem chuyến khác cũng phải chờ.
+
+**Phương pháp:**
+
+Mỗi backend có 10 kết nối PostgreSQL và dùng Semaphore để xử lý tối đa **6 lượt đặt hoặc hủy vé cùng lúc**. Các yêu cầu còn lại chờ lượt tối đa 500 ms mà không giữ kết nối, để người dùng khác vẫn có thể tra cứu chuyến.
+
+**Kết quả thực nghiệm**
+
+400 người dùng đồng thời, trong đó 80% đặt vé cùng một chuyến và 20% xem chuyến khác.
+
+| Chỉ số khi xem chuyến khác | Trước | Sau |
+|---|---:|---:|
+| Thời gian phản hồi p95 | 1.393,05 ms | **8,12 ms** |
+| Số lượt xem thành công mỗi giây | 58,90 | **194,41** |
+| Tỷ lệ lỗi | 0% | **0%** |
+
+Trong 3 đợt thử nghiệm riêng, mỗi đợt có 1.000 yêu cầu đặt 40 ghế. Hệ thống luôn bán đúng **40 vé mỗi đợt**, không bán vượt số ghế.
+
+### 2.6. Chống đặt vé trùng khi gửi lại yêu cầu
+
+**Vấn đề ở pha 1:**
+
+Nếu người dùng mất kết nối sau khi hệ thống tạo vé nhưng trước khi nhận phản hồi, việc gửi lại yêu cầu có thể tạo thêm vé và trừ ghế lần thứ hai.
+
+**Phương pháp:**
+
+Ứng dụng có thể gửi một mã duy nhất (Idempotency-Key) cho mỗi lần đặt vé và dùng lại mã đó nếu mất phản hồi. Nếu cùng người dùng gửi lại cùng mã và nội dung, hệ thống trả về vé đã tạo. Nếu nội dung thay đổi, hệ thống từ chối yêu cầu.
+
+[Demo](https://drive.google.com/drive/folders/1G_bjEpcm-tZ3RLfkDidG5amPt0frwsYC?usp=drive_link)
+
+### 2.7. Gửi email OTP bất đồng bộ bằng Email Outbox
+
+**Vấn đề ở pha 1:**
+
+Sau khi tạo tài khoản, hệ thống chờ gửi email OTP xong mới phản hồi. Nếu máy chủ email bị treo, người dùng có thể nhận thông báo đăng ký thất bại dù tài khoản đã tồn tại.
+
+**Phương pháp:**
+
+Hệ thống lưu tài khoản và yêu cầu gửi OTP trong cùng một giao dịch, sau đó trả kết quả đăng ký ngay. Một tiến trình nền gửi email và tự động thử lại khi gặp lỗi.
+
+**Kết quả thực nghiệm**
+
+20 người đăng ký đồng thời khi máy chủ email bị treo.
+
+| Chỉ số | Trước | Sau |
+|---|---:|---:|
+| Tỷ lệ lỗi đăng ký | 100% | **0%** |
+| Số lượt đăng ký thành công mỗi giây | 0 | **29,34** |
+| Thời gian phản hồi đăng ký p95 | 5.720 ms | **462 ms** |
+
+Sau khi phục hồi, máy chủ email nhận đủ **5.568/5.568 thư OTP** trong khoảng 3 phút 25 giây, không có thư trùng.
+
+### 2.8. Cân bằng tải giữa hai backend và tự động hóa kiểm thử
+
+**Vấn đề ở pha 1:**
+
+Hệ thống chỉ có một backend. Khi backend dừng, người dùng không thể tra cứu chuyến hay đặt vé. Nhóm cũng chưa có quy trình tự động chạy kiểm thử khi mã nguồn thay đổi.
+
+**Phương pháp:**
+
+- **Cân bằng tải** — nginx phân phối yêu cầu giữa hai backend. Nếu không kết nối được với một backend, nginx tạm ngừng gửi yêu cầu đến đó và chuyển lưu lượng sang backend còn lại.
+- **Kiểm thử tự động** — GitHub Actions chạy kiểm thử cho mỗi pull request và mỗi lần cập nhật nhánh chính. Chỉ khi kiểm thử thành công, quy trình mới tạo Docker image.
+
+[Demo](https://drive.google.com/drive/folders/1G_bjEpcm-tZ3RLfkDidG5amPt0frwsYC?usp=drive_link)
+
+### 2.9. Giới hạn yêu cầu xác thực trên cả hai backend
+
+**Vấn đề ở pha 1:**
+
+Backend lưu bộ đếm yêu cầu xác thực trong bộ nhớ riêng. Nếu giữ cách đếm này khi triển khai hai backend, cùng một IP có thể gửi gần gấp đôi số yêu cầu cho phép.
+
+**Phương pháp:**
+
+nginx chuyển tiếp IP của người dùng để hai backend phân biệt được các địa chỉ truy cập. Hai backend dùng chung bộ đếm trên Redis theo từng IP và từng thao tác đăng ký, đăng nhập, xác minh hoặc gửi lại OTP.
+
+Redis dùng Lua để tăng bộ đếm và đặt thời hạn trong cùng một thao tác. Khi Redis liên tục phản hồi chậm hoặc gặp lỗi, Circuit Breaker tạm ngắt các lần gọi đến Redis.
+
+[Demo](https://drive.google.com/drive/folders/1G_bjEpcm-tZ3RLfkDidG5amPt0frwsYC?usp=drive_link)
+
+- **Giới hạn đăng nhập** — Gửi liên tiếp các yêu cầu đăng nhập từ cùng một IP qua nginx. Với hạn mức chung **10 yêu cầu trong 60 giây**, kiểm tra yêu cầu thứ 11 nhận lỗi 429 dù các yêu cầu được chia giữa hai backend.
+- **Khi Redis gặp lỗi hoặc Circuit Breaker mở** — Kiểm tra các API chịu giới hạn trả lỗi 503 kèm hướng dẫn thử lại sau 5 giây.
+
+![Luồng kiểm tra hạn mức yêu cầu xác thực qua nginx và Redis](docs/images/phase2-rate-limit-sequence.svg)
+
+### 2.10. Truy vết yêu cầu và giám sát hệ thống
+
+**Vấn đề ở pha 1:**
+
+Nhóm khó tìm các dòng nhật ký thuộc cùng một yêu cầu. Khi hệ thống phản hồi chậm, nhóm cũng khó xác định API nào bị ảnh hưởng và có bao nhiêu yêu cầu đang chờ kết nối cơ sở dữ liệu.
+
+**Phương pháp:**
+
+Mỗi yêu cầu có một mã theo dõi (X-Correlation-ID) trong phản hồi. Cả hai backend ghi mã này vào nhật ký JSON và che các thông tin nhạy cảm như mật khẩu, token và OTP. Prometheus thu thập số liệu từ hai backend để hiển thị trên Grafana.
+
+[Demo](https://drive.google.com/drive/folders/1G_bjEpcm-tZ3RLfkDidG5amPt0frwsYC?usp=drive_link)
+
+- **Truy vết yêu cầu**: Lấy mã theo dõi từ phản hồi và tìm theo trường correlationId trong nhật ký để xem các dòng liên quan đến yêu cầu đó.
+- **Theo dõi API**: Xem số yêu cầu mỗi giây theo từng API, thời gian phản hồi p95 và tỷ lệ lỗi 5xx.
+- **Theo dõi kết nối PostgreSQL**: Kiểm tra số kết nối đang dùng, số kết nối còn trống, giới hạn kết nối và số yêu cầu đang chờ.
+
+## 3. Demo
+
+https://drive.google.com/drive/folders/1G_bjEpcm-tZ3RLfkDidG5amPt0frwsYC?usp=drive_link

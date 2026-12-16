@@ -51,3 +51,13 @@ Mỗi máy chủ ứng dụng có 10 kết nối PostgreSQL và dùng Semaphore 
 Trong **3 đợt thử nghiệm** riêng, mỗi đợt có 1.000 yêu cầu đặt 40 ghế. Hệ thống luôn bán đúng **40 vé**, không bán vượt số ghế.
 
 *Ví dụ, p95 bằng 462 ms nghĩa là 95% yêu cầu nhận được phản hồi trong vòng 462 ms.*
+
+## Cân bằng tải giữa hai backend và tự động hóa kiểm thử
+
+**Vấn đề ở pha 1**\
+Hệ thống chỉ có một backend nên khi backend này dừng, người dùng không thể tra cứu chuyến hay đặt vé. Nhóm cũng chưa có quy trình tự động chạy kiểm thử khi mã nguồn thay đổi.
+
+**Phương pháp**
+
+- **Kiểm thử tự động** — GitHub Actions chạy kiểm thử cho mỗi pull request và mỗi lần cập nhật nhánh chính. Chỉ khi kiểm thử thành công, quy trình mới tạo Docker image.
+- **Cân bằng tải** — nginx phân phối yêu cầu giữa hai backend. Nếu không kết nối được với một backend, nginx tạm ngừng gửi yêu cầu đến đó và chuyển lưu lượng sang backend còn lại.
