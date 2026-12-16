@@ -18,3 +18,18 @@ Báo cáo này trình bày ba cải tiến của Khánh: chống đặt vé trù
 
 **Kết quả chức năng:** Có thể tìm log request theo `correlationId`. Dashboard có năm panel: request rate theo route, p95, tỷ lệ 5xx, kết nối đang dùng/rảnh và kết nối đang chờ/giới hạn pool.
 
+## Giới hạn request xác thực qua nhiều backend
+
+**Vấn đề trước cải tiến:** Mỗi backend có bộ đếm riêng nên hai instance có thể cho phép gần gấp đôi số request. Qua nginx, ứng dụng có thể chỉ thấy IP của proxy và gộp nhiều client thành một địa chỉ.
+
+**Phương pháp:** nginx ghi đè `X-Forwarded-For` bằng IP client mà nó nhận được. Hai backend dùng Redis chung để đếm theo IP và endpoint. Lua script tăng bộ đếm và đặt TTL nguyên tử; Circuit Breaker ngăn backend tiếp tục chờ Redis khi Redis lỗi hoặc chậm liên tục.
+
+**Kết quả chức năng:** Mặc định login cho phép 10 request mỗi IP trong 60 giây; request thứ 11 nhận `429`. Redis lỗi hoặc Circuit Breaker mở thì endpoint bị giới hạn trả `503` kèm `Retry-After: 5`.
+
+## Sơ đồ hệ thống
+
+![Sơ đồ tuần tự request qua nginx và bộ giới hạn Redis](docs/images/phase2-rate-limit-sequence.svg)
+
+## Cơ sở của kết quả
+
+Thư mục [`load-tests/results/improvement`](load-tests/results/improvement) hiện không có bộ benchmark riêng cho ba cải tiến trong báo cáo. Vì vậy kết quả ở trên là hành vi chức năng từ test/cấu hình và demo; báo cáo không gán số đo tải cho chúng.
