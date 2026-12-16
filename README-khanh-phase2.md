@@ -10,3 +10,11 @@ Báo cáo này trình bày ba cải tiến của Khánh: chống đặt vé trù
 
 **Kết quả chức năng:** Test tích hợp gửi hai request giống nhau và nhận cùng một booking; database chỉ có một booking và ghế chỉ bị trừ một lần. Tái sử dụng khóa với nội dung khác nhận `409`.
 
+## Truy vết request và quan sát hệ thống
+
+**Vấn đề trước cải tiến:** Khó tìm các dòng log thuộc cùng request và khó nhận biết hệ thống chậm ở endpoint nào hoặc pool database có đang chờ kết nối hay không.
+
+**Phương pháp:** Mỗi request có `X-Correlation-ID` trong response và log JSON. Log che các trường nhạy cảm như mật khẩu, token và OTP. Prometheus thu metric từ backend; dashboard Grafana tổng hợp RPS, p95, lỗi 5xx và trạng thái connection pool.
+
+**Kết quả chức năng:** Có thể tìm log request theo `correlationId`. Dashboard có năm panel: request rate theo route, p95, tỷ lệ 5xx, kết nối đang dùng/rảnh và kết nối đang chờ/giới hạn pool.
+
