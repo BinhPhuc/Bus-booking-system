@@ -11,6 +11,8 @@ services:
       - "5432:5432"
     volumes:
       - busbooking_data:/var/lib/postgresql/data
+      - ./scripts/init-local.sh:/docker-entrypoint-initdb.d/10-init-local.sh:ro,Z
+      - ./scripts/seed-local.sql:/seed-local.sql:ro,Z
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U root -d busbooking" ]
       interval: 5s
