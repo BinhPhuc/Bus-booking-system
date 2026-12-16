@@ -1,0 +1,38 @@
+[
+  {
+    "pair": "cache",
+    "side": "before",
+    "check": "locations_cold",
+    "status": 200,
+    "first_request_ms": 20.14,
+    "ttl_seconds": [],
+    "correct": true
+  },
+  {
+    "pair": "cache",
+    "side": "before",
+    "check": "locations_q_cold",
+    "status": 200,
+    "first_request_ms": 10.27,
+    "ttl_seconds": [],
+    "correct": true
+  },
+  {
+    "pair": "cache",
+    "side": "before",
+    "check": "same_search_cold",
+    "status": 200,
+    "first_request_ms": 229.22,
+    "ttl_seconds": [],
+    "correct": true
+  },
+  {
+    "pair": "cache",
+    "side": "before",
+    "check": "eviction",
+    "status": 200,
+    "fresh": true,
+    "invalidated": null,
+    "correct": true
+  }
+]

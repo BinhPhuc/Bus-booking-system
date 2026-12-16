@@ -1,0 +1,97 @@
+[
+  {
+    "pair": "contention",
+    "side": "after",
+    "check": "hot_trip_20",
+    "seat_mismatches": 0,
+    "db_created_A": 7578,
+    "http_201_A": 7578,
+    "pending_cancellations": 0,
+    "matching": true
+  },
+  {
+    "pair": "contention",
+    "side": "after",
+    "check": "hot_trip_100",
+    "seat_mismatches": 0,
+    "db_created_A": 30267,
+    "http_201_A": 30267,
+    "pending_cancellations": 0,
+    "matching": true
+  },
+  {
+    "pair": "contention",
+    "side": "after",
+    "check": "hot_trip_400",
+    "seat_mismatches": 0,
+    "db_created_A": 28261,
+    "http_201_A": 28261,
+    "pending_cancellations": 0,
+    "matching": true
+  },
+  {
+    "pair": "contention",
+    "side": "after",
+    "check": "trip_isolation_4",
+    "seat_mismatches": 0,
+    "db_created_A": 0,
+    "http_201_A": 0,
+    "pending_cancellations": 0,
+    "matching": true
+  },
+  {
+    "pair": "contention",
+    "side": "after",
+    "check": "trip_isolation_404",
+    "seat_mismatches": 0,
+    "db_created_A": 28985,
+    "http_201_A": 28985,
+    "pending_cancellations": 2,
+    "matching": true
+  },
+  {
+    "pair": "contention",
+    "side": "after",
+    "check": "burst_1",
+    "created": 40,
+    "seats_left": 0,
+    "seat_mismatches": 0,
+    "sold_out": true,
+    "seat_balance_correct": true,
+    "expected_409": 960,
+    "other_409": 0,
+    "overloaded": 0,
+    "responses": 1000,
+    "correct": true
+  },
+  {
+    "pair": "contention",
+    "side": "after",
+    "check": "burst_2",
+    "created": 40,
+    "seats_left": 0,
+    "seat_mismatches": 0,
+    "sold_out": true,
+    "seat_balance_correct": true,
+    "expected_409": 952,
+    "other_409": 0,
+    "overloaded": 8,
+    "responses": 1000,
+    "correct": true
+  },
+  {
+    "pair": "contention",
+    "side": "after",
+    "check": "burst_3",
+    "created": 40,
+    "seats_left": 0,
+    "seat_mismatches": 0,
+    "sold_out": true,
+    "seat_balance_correct": true,
+    "expected_409": 932,
+    "other_409": 0,
+    "overloaded": 28,
+    "responses": 1000,
+    "correct": true
+  }
+]

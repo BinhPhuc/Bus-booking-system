@@ -1,0 +1,19 @@
+[
+  {
+    "pair": "redis_read_breaker",
+    "side": "after",
+    "check": "common_400",
+    "verified": false,
+    "seat_mismatches": 0,
+    "pending": 44,
+    "created": 6333,
+    "cancelled": 6289,
+    "http_books": 6333,
+    "http_cancels": 6289,
+    "accounts": 4751,
+    "http_accounts": 4751,
+    "queued": 0,
+    "missing_receipts": 0,
+    "duplicate_receipts": 0
+  }
+]

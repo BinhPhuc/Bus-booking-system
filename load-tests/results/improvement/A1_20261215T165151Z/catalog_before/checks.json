@@ -1,0 +1,97 @@
+[
+  {
+    "pair": "catalog",
+    "side": "before",
+    "check": "unfiltered_1",
+    "returned": 100005,
+    "total": 100005
+  },
+  {
+    "pair": "catalog",
+    "side": "before",
+    "check": "unfiltered_5",
+    "returned": 100005,
+    "total": 100005
+  },
+  {
+    "pair": "catalog",
+    "side": "before",
+    "check": "admin_locations_5",
+    "returned": 40,
+    "total": 40
+  },
+  {
+    "pair": "catalog",
+    "side": "before",
+    "check": "admin_operators_5",
+    "returned": 20,
+    "total": 20
+  },
+  {
+    "pair": "catalog",
+    "side": "before",
+    "check": "admin_routes_5",
+    "returned": 300,
+    "total": 300
+  },
+  {
+    "pair": "catalog",
+    "side": "before",
+    "check": "admin_vehicles_5",
+    "returned": 505,
+    "total": 505
+  },
+  {
+    "pair": "catalog",
+    "side": "before",
+    "check": "admin_trips_5",
+    "returned": 5642,
+    "total": 5642
+  },
+  {
+    "pair": "catalog",
+    "side": "before",
+    "check": "admin_bookings_5",
+    "returned": 572,
+    "total": 572
+  },
+  {
+    "pair": "catalog",
+    "side": "before",
+    "check": "plan_route_data",
+    "ms": 19.316,
+    "rows": 82
+  },
+  {
+    "pair": "catalog",
+    "side": "before",
+    "check": "capture_route",
+    "correct": true
+  },
+  {
+    "pair": "catalog",
+    "side": "before",
+    "check": "plan_user_unsupported",
+    "correct": false,
+    "reason": "unexpected SQL parameters"
+  },
+  {
+    "pair": "catalog",
+    "side": "before",
+    "check": "capture_user",
+    "correct": false
+  },
+  {
+    "pair": "catalog",
+    "side": "before",
+    "check": "plan_trip_unsupported",
+    "correct": false,
+    "reason": "unexpected SQL parameters"
+  },
+  {
+    "pair": "catalog",
+    "side": "before",
+    "check": "capture_trip",
+    "correct": false
+  }
+]

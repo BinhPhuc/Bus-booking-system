@@ -1,0 +1,23 @@
+[
+  {
+    "pair": "outbox",
+    "side": "before",
+    "check": "hang",
+    "accounts": 720,
+    "http_201": 0,
+    "accounts_minus_201": 720,
+    "recipients": 0,
+    "duplicates": 0,
+    "unreceived": 720,
+    "queued_unreceived": 0,
+    "missing": 720,
+    "smtp_p95_ms": null,
+    "queued_before_recovery": null,
+    "attempted_in_queue": null,
+    "queued_at_end": null,
+    "drain_completed": null,
+    "drain_seconds": null,
+    "observation_seconds": null,
+    "delivery_complete": false
+  }
+]

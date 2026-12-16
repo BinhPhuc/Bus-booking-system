@@ -1,0 +1,28 @@
+pair,side,scenario,vu,run,query_id,calls,exec_ms,rows,sql
+history,before,history,20,0,4126280456637779501,713,2355.086737999998,408133,"select be1_0.id,be1_0.booked_at,be1_0.booking_code,be1_0.idempotency_key,be1_0.passenger_name,be1_0.passenger_phone,be1_0.quantity,be1_0.status,be1_0.total_amount,be1_0.trip_id,be1_0.unit_price,be1_0.user_id from bookings be1_0 where be1_0.user_id=$1 order by be1_0.booked_at desc"
+history,before,history,20,0,-8517535703444526889,15,0.158325,0,"SELECT user_id, attempts FROM email_outbox
+WHERE next_attempt_at <= $1 AND attempts < $2
+ORDER BY next_attempt_at
+LIMIT $3
+FOR UPDATE SKIP LOCKED"
+history,before,history,20,1,4126280456637779501,2910,7158.794079999995,1665322,"select be1_0.id,be1_0.booked_at,be1_0.booking_code,be1_0.idempotency_key,be1_0.passenger_name,be1_0.passenger_phone,be1_0.quantity,be1_0.status,be1_0.total_amount,be1_0.trip_id,be1_0.unit_price,be1_0.user_id from bookings be1_0 where be1_0.user_id=$1 order by be1_0.booked_at desc"
+history,before,history,20,1,-8517535703444526889,60,0.8239299999999998,0,"SELECT user_id, attempts FROM email_outbox
+WHERE next_attempt_at <= $1 AND attempts < $2
+ORDER BY next_attempt_at
+LIMIT 1
+FOR UPDATE SKIP LOCKED"
+history,before,history,20,1,6759157237169338027,20,0.884374,20,"select ue1_0.id,ue1_0.created_at,ue1_0.email,ue1_0.email_verified,ue1_0.full_name,ue1_0.password,ue1_0.phone,ue1_0.role_id,r1_0.id,r1_0.name,ue1_0.status,ue1_0.updated_at from users ue1_0 join roles r1_0 on r1_0.id=ue1_0.role_id where ue1_0.id=$1"
+history,before,history,20,2,4126280456637779501,2910,6959.220177000005,1665325,"select be1_0.id,be1_0.booked_at,be1_0.booking_code,be1_0.idempotency_key,be1_0.passenger_name,be1_0.passenger_phone,be1_0.quantity,be1_0.status,be1_0.total_amount,be1_0.trip_id,be1_0.unit_price,be1_0.user_id from bookings be1_0 where be1_0.user_id=$1 order by be1_0.booked_at desc"
+history,before,history,20,2,-8517535703444526889,60,0.676401,0,"SELECT user_id, attempts FROM email_outbox
+WHERE next_attempt_at <= $1 AND attempts < $2
+ORDER BY next_attempt_at
+LIMIT 1
+FOR UPDATE SKIP LOCKED"
+history,before,history,20,2,6759157237169338027,20,0.8236490000000002,20,"select ue1_0.id,ue1_0.created_at,ue1_0.email,ue1_0.email_verified,ue1_0.full_name,ue1_0.password,ue1_0.phone,ue1_0.role_id,r1_0.id,r1_0.name,ue1_0.status,ue1_0.updated_at from users ue1_0 join roles r1_0 on r1_0.id=ue1_0.role_id where ue1_0.id=$1"
+history,before,history,20,3,4126280456637779501,2954,6848.387657999992,1690389,"select be1_0.id,be1_0.booked_at,be1_0.booking_code,be1_0.idempotency_key,be1_0.passenger_name,be1_0.passenger_phone,be1_0.quantity,be1_0.status,be1_0.total_amount,be1_0.trip_id,be1_0.unit_price,be1_0.user_id from bookings be1_0 where be1_0.user_id=$1 order by be1_0.booked_at desc"
+history,before,history,20,3,-8517535703444526889,60,0.705732,0,"SELECT user_id, attempts FROM email_outbox
+WHERE next_attempt_at <= $1 AND attempts < $2
+ORDER BY next_attempt_at
+LIMIT 1
+FOR UPDATE SKIP LOCKED"
+history,before,history,20,3,6759157237169338027,20,0.821306,20,"select ue1_0.id,ue1_0.created_at,ue1_0.email,ue1_0.email_verified,ue1_0.full_name,ue1_0.password,ue1_0.phone,ue1_0.role_id,r1_0.id,r1_0.name,ue1_0.status,ue1_0.updated_at from users ue1_0 join roles r1_0 on r1_0.id=ue1_0.role_id where ue1_0.id=$1"
