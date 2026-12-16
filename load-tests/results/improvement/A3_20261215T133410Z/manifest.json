@@ -1,0 +1,278 @@
+{
+  "config": {
+    "item": "A3",
+    "title": "Tranh ch\u1ea5p \u0111\u1eb7t v\u00e0 h\u1ee7y v\u00e9",
+    "pairs": [
+      [
+        "contention",
+        "9cda8b2c11da718637f176d971461f93dd26c0a1",
+        "f163cc61c03d13351a4e16767fd0cc21aa289584"
+      ]
+    ],
+    "description": "20/100/400 ng\u01b0\u1eddi, 80% \u0111\u1eb7t chuy\u1ebfn A v\u00e0 20% xem chuy\u1ebfn kh\u00e1c. Ti\u1ebfp theo 4 ng\u01b0\u1eddi \u0111\u1eb7t/h\u1ee7y B khi c\u00f3 0 ho\u1eb7c 400 ng\u01b0\u1eddi \u0111\u1eb7t A. Cu\u1ed1i c\u00f9ng 3 \u0111\u1ee3t \u0111\u1ed9c l\u1eadp, m\u1ed7i \u0111\u1ee3t 1.000 y\u00eau c\u1ea7u tranh 40 gh\u1ebf.",
+    "note": "ok_rps v\u00e0 p95_ok_ms ch\u1ec9 t\u00ednh thao t\u00e1c th\u00e0nh c\u00f4ng. Ri\u00eang burst, 409 c\u00f3 m\u00e3 INSUFFICIENT_SEATS l\u00e0 t\u1eeb ch\u1ed1i nghi\u1ec7p v\u1ee5 d\u1ef1 ki\u1ebfn. error_pct lo\u1ea1i c\u00e1c l\u01b0\u1ee3t h\u1ebft gh\u1ebf n\u00e0y v\u00e0 g\u1ed3m 503. other_error_pct lo\u1ea1i th\u00eam 503. \u0110\u1ed1i so\u00e1t gh\u1ebf \u0111\u1ed9c l\u1eadp v\u1edbi vi\u1ec7c b\u00e1n h\u1ebft. C\u1eb7p n\u00e0y \u0111o chung Semaphore, timeout v\u00e0 pool.",
+    "show": [
+      "ok_rps",
+      "p95_ms",
+      "error_pct",
+      "p95_ok_ms",
+      "http_201",
+      "http_409",
+      "http_503",
+      "db_locks_peak",
+      "pool_pending_peak",
+      "http_503_pct",
+      "sold_out_409",
+      "sold_out_pct",
+      "other_error_pct"
+    ],
+    "warmup": 15,
+    "repeat": 3,
+    "seconds": 60,
+    "workload": {
+      "id": "bus-mixed-v1",
+      "levels": [
+        20,
+        100,
+        400
+      ],
+      "think_seconds": [
+        0.2,
+        0.6
+      ],
+      "seed": 10000,
+      "users": 480,
+      "cycle": [
+        "search_hot",
+        "locations",
+        "detail",
+        "search_many",
+        "history",
+        "booking",
+        "search_hot",
+        "locations",
+        "search_many",
+        "detail",
+        "history",
+        "search_hot",
+        "register",
+        "search_many",
+        "locations",
+        "booking",
+        "detail",
+        "search_hot",
+        "search_many",
+        "history"
+      ]
+    }
+  },
+  "anchor": "2026-12-15",
+  "utc": "2026-12-15T12:36:23.897962+00:00",
+  "cpus": 4,
+  "ram_gb": 31.35,
+  "python": "3.13.18",
+  "cpu_model": "Intel(R) Xeon(R) CPU @ 2.20GHz",
+  "java": "openjdk version \"21.0.13.1\" 2026-11-17 LTS\nOpenJDK Runtime Environment Corretto-21.0.13.1.2 (build 21.0.13.1+2-LTS)\nOpenJDK 64-Bit Server VM Corretto-21.0.13.1.2 (build 21.0.13.1+2-LTS, mixed mode, sharing)",
+  "redis": "Redis server v=7.0.15 sha=00000000:0 malloc=jemalloc-5.3.0 bits=64 build=9d5b9ad0902a17d6",
+  "nginx": "nginx version: nginx/1.24.0 (Ubuntu)",
+  "dependencies": [
+    "Error in sitecustomize; set PYTHONVERBOSE for traceback:",
+    "ModuleNotFoundError: No module named 'wrapt'",
+    "aiohappyeyeballs==2.7.1",
+    "aiohttp==3.13.3",
+    "aiosignal==1.4.0",
+    "attrs==26.1.0",
+    "frozenlist==1.8.0",
+    "idna==3.22",
+    "multidict==6.9.1",
+    "propcache==0.5.4",
+    "psutil==7.1.3",
+    "psycopg2-binary==2.9.11",
+    "redis==6.4.0",
+    "yarl==1.25.1"
+  ],
+  "hashes": {
+    "common_workload.py": "9c300e845c6951f9035db1b80bfd5015d01039aabaa2e1873cdb0ad0d2591ffc",
+    "measure.py": "c59e22531f51457d00c21faad5fe9c2f9dfe6b0b06dbd0c44333be391b17427d",
+    "infra.py": "4a16d659f5f72a1ab7ce39d63d9368a1fbe7a3142d7d72f4ef162107560acf14",
+    "large_dataset.sql": "b6f19ae566100d58d309978f52d7bc4a9fb6a3ea984f81a03d4aaa2278385426",
+    "kaggle.sh": "abe19f2054f21191c5f225bc338142419a774939325012dc70c58193c8d5fff9",
+    "requirements.txt": "56b1e4f15436066750d45af9c56774c6f4d245008d23fc02f1dab70fd6f2175a",
+    "bench.py": "e03b60b447e0e8848c9049aae17f3e71763dfdf3171ebec351fd67d02ae1d090",
+    "scenario.py": "e16e23ec50a62fe2d2cde7eb5297053066c2d8b38837c1f523e07a2ec4c20b68",
+    "f163cc61c03d13351a4e16767fd0cc21aa289584.jar": "95e4c5ddccf10bbb31ecc988ddfe38431e84295c5a9024424037c7d24bdb25b4",
+    "9cda8b2c11da718637f176d971461f93dd26c0a1.jar": "d6f78257f07fa388bce458513462cfccb459a230ce2a0caec2b75bcae3380db3"
+  },
+  "arms": [
+    {
+      "name": "contention_before_common_20",
+      "pair": "contention",
+      "side": "before",
+      "common_vu": 20,
+      "sha": "9cda8b2c11da718637f176d971461f93dd26c0a1",
+      "jar": "9cda8b2c11da718637f176d971461f93dd26c0a1.jar",
+      "variant": "",
+      "patch_sha256": null,
+      "counts": {
+        "users": 500,
+        "routes": 300,
+        "trips": 100005,
+        "bookings": 284940
+      },
+      "fixture": "2802c3b967618791892cdd8a3c348e6a",
+      "postgres": "16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)",
+      "prometheus": true,
+      "principal_ttl": null,
+      "backends": 1
+    },
+    {
+      "name": "contention_after_common_20",
+      "pair": "contention",
+      "side": "after",
+      "common_vu": 20,
+      "sha": "f163cc61c03d13351a4e16767fd0cc21aa289584",
+      "jar": "f163cc61c03d13351a4e16767fd0cc21aa289584.jar",
+      "variant": "",
+      "patch_sha256": null,
+      "counts": {
+        "users": 500,
+        "routes": 300,
+        "trips": 100005,
+        "bookings": 284940
+      },
+      "fixture": "2802c3b967618791892cdd8a3c348e6a",
+      "postgres": "16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)",
+      "prometheus": true,
+      "principal_ttl": null,
+      "backends": 1
+    },
+    {
+      "name": "contention_before_common_100",
+      "pair": "contention",
+      "side": "before",
+      "common_vu": 100,
+      "sha": "9cda8b2c11da718637f176d971461f93dd26c0a1",
+      "jar": "9cda8b2c11da718637f176d971461f93dd26c0a1.jar",
+      "variant": "",
+      "patch_sha256": null,
+      "counts": {
+        "users": 500,
+        "routes": 300,
+        "trips": 100005,
+        "bookings": 284940
+      },
+      "fixture": "2802c3b967618791892cdd8a3c348e6a",
+      "postgres": "16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)",
+      "prometheus": true,
+      "principal_ttl": null,
+      "backends": 1
+    },
+    {
+      "name": "contention_after_common_100",
+      "pair": "contention",
+      "side": "after",
+      "common_vu": 100,
+      "sha": "f163cc61c03d13351a4e16767fd0cc21aa289584",
+      "jar": "f163cc61c03d13351a4e16767fd0cc21aa289584.jar",
+      "variant": "",
+      "patch_sha256": null,
+      "counts": {
+        "users": 500,
+        "routes": 300,
+        "trips": 100005,
+        "bookings": 284940
+      },
+      "fixture": "2802c3b967618791892cdd8a3c348e6a",
+      "postgres": "16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)",
+      "prometheus": true,
+      "principal_ttl": null,
+      "backends": 1
+    },
+    {
+      "name": "contention_before_common_400",
+      "pair": "contention",
+      "side": "before",
+      "common_vu": 400,
+      "sha": "9cda8b2c11da718637f176d971461f93dd26c0a1",
+      "jar": "9cda8b2c11da718637f176d971461f93dd26c0a1.jar",
+      "variant": "",
+      "patch_sha256": null,
+      "counts": {
+        "users": 500,
+        "routes": 300,
+        "trips": 100005,
+        "bookings": 284940
+      },
+      "fixture": "2802c3b967618791892cdd8a3c348e6a",
+      "postgres": "16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)",
+      "prometheus": true,
+      "principal_ttl": null,
+      "backends": 1
+    },
+    {
+      "name": "contention_after_common_400",
+      "pair": "contention",
+      "side": "after",
+      "common_vu": 400,
+      "sha": "f163cc61c03d13351a4e16767fd0cc21aa289584",
+      "jar": "f163cc61c03d13351a4e16767fd0cc21aa289584.jar",
+      "variant": "",
+      "patch_sha256": null,
+      "counts": {
+        "users": 500,
+        "routes": 300,
+        "trips": 100005,
+        "bookings": 284940
+      },
+      "fixture": "2802c3b967618791892cdd8a3c348e6a",
+      "postgres": "16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)",
+      "prometheus": true,
+      "principal_ttl": null,
+      "backends": 1
+    },
+    {
+      "name": "contention_before",
+      "pair": "contention",
+      "side": "before",
+      "common_vu": null,
+      "sha": "9cda8b2c11da718637f176d971461f93dd26c0a1",
+      "jar": "9cda8b2c11da718637f176d971461f93dd26c0a1.jar",
+      "variant": "",
+      "patch_sha256": null,
+      "counts": {
+        "users": 500,
+        "routes": 300,
+        "trips": 100005,
+        "bookings": 284940
+      },
+      "fixture": "2802c3b967618791892cdd8a3c348e6a",
+      "postgres": "16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)",
+      "prometheus": true,
+      "principal_ttl": null,
+      "backends": 1
+    },
+    {
+      "name": "contention_after",
+      "pair": "contention",
+      "side": "after",
+      "common_vu": null,
+      "sha": "f163cc61c03d13351a4e16767fd0cc21aa289584",
+      "jar": "f163cc61c03d13351a4e16767fd0cc21aa289584.jar",
+      "variant": "",
+      "patch_sha256": null,
+      "counts": {
+        "users": 500,
+        "routes": 300,
+        "trips": 100005,
+        "bookings": 284940
+      },
+      "fixture": "2802c3b967618791892cdd8a3c348e6a",
+      "postgres": "16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)",
+      "prometheus": true,
+      "principal_ttl": null,
+      "backends": 1
+    }
+  ],
+  "complete": true,
+  "protocol": "4b677b4bebd6228152b29b3a4750694b3acb03d999eafb78e4f4d5b0c1285497"
+}

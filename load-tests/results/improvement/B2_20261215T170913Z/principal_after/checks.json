@@ -1,0 +1,46 @@
+[
+  {
+    "pair": "principal",
+    "side": "after",
+    "check": "principal_ttl",
+    "first_ttl": 60,
+    "absent_before_reload": true,
+    "reloaded_ttl": 60,
+    "correct": true
+  },
+  {
+    "pair": "principal",
+    "side": "after",
+    "check": "role_change",
+    "codes": [
+      403,
+      200,
+      403
+    ],
+    "correct": true
+  },
+  {
+    "pair": "principal",
+    "side": "after",
+    "check": "history_online",
+    "requests": 8915,
+    "successful": 8915,
+    "correct": true
+  },
+  {
+    "pair": "principal",
+    "side": "after",
+    "check": "history_offline",
+    "requests": 1521,
+    "successful": 1521,
+    "correct": true
+  },
+  {
+    "pair": "principal",
+    "side": "after",
+    "check": "history_recovery",
+    "requests": 8914,
+    "successful": 8914,
+    "correct": true
+  }
+]

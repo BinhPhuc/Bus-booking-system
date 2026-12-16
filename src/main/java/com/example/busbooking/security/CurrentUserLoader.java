@@ -1,28 +1,24 @@
 package com.example.busbooking.security;
 
-import com.example.busbooking.business.port.repository.UserRepository;
-import com.example.busbooking.domain.enums.UserStatus;
+import com.example.busbooking.enums.UserStatus;
+import com.example.busbooking.exception.JwtAuthenticationException;
+import com.example.busbooking.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.Cacheable;
 
-public final class CurrentUserLoader {
-    private final UserRepository users;
-    private final PrincipalCache cache;
+@RequiredArgsConstructor
+public class CurrentUserLoader {
+    private final UserRepository userRepository;
 
-    public CurrentUserLoader(UserRepository users, PrincipalCache cache) {
-        this.users = users;
-        this.cache = cache;
-    }
-
+    @Cacheable(cacheNames = "principals", cacheManager = "principalRedisCacheManager",
+            key = "#userId", condition = "#userId != null && #userId > 0", sync = true)
     public AuthenticatedPrincipal loadById(Long userId) {
         if (userId == null || userId <= 0) { throw new JwtAuthenticationException(); }
-        return cache.get(userId, () -> loadFromDatabase(userId));
-    }
-
-    private AuthenticatedPrincipal loadFromDatabase(Long userId) {
-        var user = users.findById(userId).orElseThrow(JwtAuthenticationException::new);
-        if (user.getStatus() != UserStatus.ACTIVE || !user.isEmailVerified()
-                || user.getRole() == null || user.getRole().getName() == null) {
+        var userEntity = userRepository.findById(userId).orElseThrow(JwtAuthenticationException::new);
+        if (userEntity.getStatus() != UserStatus.ACTIVE || !userEntity.isEmailVerified()
+                || userEntity.getRole() == null || userEntity.getRole().getName() == null) {
             throw new JwtAuthenticationException();
         }
-        return new AuthenticatedPrincipal(user.getId(), user.getEmail(), user.getRole().getName());
+        return new AuthenticatedPrincipal(userEntity.getId(), userEntity.getEmail(), userEntity.getRole().getName());
     }
 }

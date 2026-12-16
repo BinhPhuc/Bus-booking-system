@@ -1,0 +1,19 @@
+[
+  {
+    "pair": "outbox",
+    "side": "before",
+    "check": "common_100",
+    "verified": true,
+    "seat_mismatches": 0,
+    "pending": 0,
+    "created": 4009,
+    "cancelled": 4009,
+    "http_books": 4009,
+    "http_cancels": 4009,
+    "accounts": 2043,
+    "http_accounts": 2043,
+    "queued": 0,
+    "missing_receipts": 0,
+    "duplicate_receipts": 0
+  }
+]

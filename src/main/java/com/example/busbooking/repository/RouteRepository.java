@@ -1,0 +1,61 @@
+package com.example.busbooking.repository;
+
+import com.example.busbooking.entity.RouteEntity;
+import com.example.busbooking.enums.RouteStatus;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import java.util.Optional;
+
+public interface RouteRepository extends JpaRepository<RouteEntity, Long> {
+    @Query(value = """
+            select route from RouteEntity route
+            join fetch route.origin origin
+            join fetch route.destination destination
+            where (:originId is null or route.origin.id = :originId)
+              and (:destinationId is null or route.destination.id = :destinationId)
+              and (:status is null or route.status = :status)
+            order by lower(origin.province), lower(origin.name),
+                     lower(destination.province), lower(destination.name), route.id
+            """, countQuery = """
+            SELECT count(route) from RouteEntity route
+            JOIN route.origin origin
+            JOIN route.destination destination
+            where (:originId is null or route.origin.id = :originId)
+              and (:destinationId is null or route.destination.id = :destinationId)
+              and (:status is null or route.status = :status)
+            """)
+    Page<RouteEntity> search(@Param("originId") Long originId,
+                             @Param("destinationId") Long destinationId,
+                             @Param("status") RouteStatus status, Pageable pageable);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select route from RouteEntity route where route.id = :id")
+    Optional<RouteEntity> findByIdForUpdate(@Param("id") Long id);
+
+    boolean existsByOriginIdAndDestinationId(Long originId, Long destinationId);
+
+    @Query("""
+            select (count(route) > 0) from RouteEntity route
+            where route.origin.id = :originId and route.destination.id = :destinationId
+              and route.id <> :excludedId
+            """)
+    boolean existsEndpointsExcluding(@Param("originId") Long originId,
+                                     @Param("destinationId") Long destinationId,
+                                     @Param("excludedId") Long excludedId);
+
+    @Query(value = "SELECT EXISTS (SELECT 1 FROM trips WHERE route_id = :routeId)", nativeQuery = true)
+    boolean hasAnyTrips(@Param("routeId") Long routeId);
+
+    @Query(value = """
+            SELECT EXISTS (
+                SELECT 1 FROM trips
+                WHERE route_id = :routeId AND status IN ('SCHEDULED', 'IN_PROGRESS')
+            )
+            """, nativeQuery = true)
+    boolean hasOperationalTrips(@Param("routeId") Long routeId);
+}

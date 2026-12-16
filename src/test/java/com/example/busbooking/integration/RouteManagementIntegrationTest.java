@@ -19,9 +19,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class RouteManagementIntegrationTest {
-    @Autowired MockMvc mvc;
-    @Autowired JdbcTemplate jdbc;
-    @Autowired JwtService jwt;
+    @Autowired MockMvc mockMvc;
+    @Autowired JdbcTemplate jdbcTemplate;
+    @Autowired JwtService jwtService;
     String suffix;
     Long admin;
     Long user;
@@ -33,18 +33,18 @@ class RouteManagementIntegrationTest {
     }
 
     @AfterEach void cleanup() {
-        jdbc.update("DELETE FROM trips WHERE route_id IN (SELECT id FROM routes WHERE origin_id IN (SELECT id FROM locations WHERE address LIKE ?))", "%" + suffix + "%");
-        jdbc.update("DELETE FROM routes WHERE origin_id IN (SELECT id FROM locations WHERE address LIKE ?) OR destination_id IN (SELECT id FROM locations WHERE address LIKE ?)", "%" + suffix + "%", "%" + suffix + "%");
-        jdbc.update("DELETE FROM vehicles WHERE license_plate LIKE ?", "%" + suffix.toUpperCase() + "%");
-        jdbc.update("DELETE FROM bus_operators WHERE email LIKE ?", "%" + suffix + "%");
-        jdbc.update("DELETE FROM locations WHERE address LIKE ?", "%" + suffix + "%");
-        jdbc.update("DELETE FROM users WHERE id IN (?, ?)", admin, user);
+        jdbcTemplate.update("DELETE FROM trips WHERE route_id IN (SELECT id FROM routes WHERE origin_id IN (SELECT id FROM locations WHERE address LIKE ?))", "%" + suffix + "%");
+        jdbcTemplate.update("DELETE FROM routes WHERE origin_id IN (SELECT id FROM locations WHERE address LIKE ?) OR destination_id IN (SELECT id FROM locations WHERE address LIKE ?)", "%" + suffix + "%", "%" + suffix + "%");
+        jdbcTemplate.update("DELETE FROM vehicles WHERE license_plate LIKE ?", "%" + suffix.toUpperCase() + "%");
+        jdbcTemplate.update("DELETE FROM bus_operators WHERE email LIKE ?", "%" + suffix + "%");
+        jdbcTemplate.update("DELETE FROM locations WHERE address LIKE ?", "%" + suffix + "%");
+        jdbcTemplate.update("DELETE FROM users WHERE id IN (?, ?)", admin, user);
     }
 
     @Test void adminCreatesActiveRouteAndFiltersFullLocationResponse() throws Exception {
         Long origin = insertLocation("Origin", "Hà Nội");
         Long destination = insertLocation("Destination", "Hải Phòng");
-        String locationHeader = mvc.perform(post("/api/admin/routes").header("Authorization", token(admin))
+        String locationHeader = mockMvc.perform(post("/api/admin/routes").header("Authorization", token(admin))
                         .contentType(APPLICATION_JSON).content(createBody(origin, destination, 120)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.origin.id").value(origin))
@@ -56,11 +56,11 @@ class RouteManagementIntegrationTest {
                 .andReturn().getResponse().getHeader("Location");
         assertThat(locationHeader).startsWith("/api/admin/routes/");
 
-        mvc.perform(get("/api/admin/routes").header("Authorization", token(admin))
+        mockMvc.perform(get("/api/admin/routes").header("Authorization", token(admin))
                         .param("originId", origin.toString()).param("destinationId", destination.toString())
                         .param("status", "ACTIVE"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.content[0].origin.id").value(origin));
-        mvc.perform(get("/api/admin/routes").header("Authorization", token(admin))
+        mockMvc.perform(get("/api/admin/routes").header("Authorization", token(admin))
                         .param("status", "INACTIVE"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.content").isEmpty());
     }
@@ -68,14 +68,14 @@ class RouteManagementIntegrationTest {
     @Test void orderedPairIsUniqueButReverseDirectionIsAllowed() throws Exception {
         Long first = insertLocation("First", "A");
         Long second = insertLocation("Second", "B");
-        mvc.perform(post("/api/admin/routes").header("Authorization", token(admin))
+        mockMvc.perform(post("/api/admin/routes").header("Authorization", token(admin))
                         .contentType(APPLICATION_JSON).content(createBody(first, second, 60)))
                 .andExpect(status().isCreated());
-        mvc.perform(post("/api/admin/routes").header("Authorization", token(admin))
+        mockMvc.perform(post("/api/admin/routes").header("Authorization", token(admin))
                         .contentType(APPLICATION_JSON).content(createBody(first, second, 90)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("ROUTE_ALREADY_EXISTS"));
-        mvc.perform(post("/api/admin/routes").header("Authorization", token(admin))
+        mockMvc.perform(post("/api/admin/routes").header("Authorization", token(admin))
                         .contentType(APPLICATION_JSON).content(createBody(second, first, 60)))
                 .andExpect(status().isCreated());
     }
@@ -86,14 +86,14 @@ class RouteManagementIntegrationTest {
         Long replacement = insertLocation("Replacement", "C");
         Long route = insertRoute(origin, destination, "ACTIVE");
 
-        mvc.perform(put("/api/admin/routes/" + route).header("Authorization", token(admin))
+        mockMvc.perform(put("/api/admin/routes/" + route).header("Authorization", token(admin))
                         .contentType(APPLICATION_JSON).content(updateBody(replacement, destination, 150, "ACTIVE")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.origin.id").value(replacement))
                 .andExpect(jsonPath("$.origin.name").value("Replacement " + suffix))
                 .andExpect(jsonPath("$.destination.id").value(destination))
                 .andExpect(jsonPath("$.estimatedDurationMinutes").value(150));
-        assertThat(jdbc.queryForObject("SELECT origin_id FROM routes WHERE id = ?", Long.class, route))
+        assertThat(jdbcTemplate.queryForObject("SELECT origin_id FROM routes WHERE id = ?", Long.class, route))
                 .isEqualTo(replacement);
     }
 
@@ -105,18 +105,18 @@ class RouteManagementIntegrationTest {
         Long vehicle = insertVehicle();
         insertTrip(route, vehicle, "COMPLETED");
 
-        mvc.perform(put("/api/admin/routes/" + route).header("Authorization", token(admin))
+        mockMvc.perform(put("/api/admin/routes/" + route).header("Authorization", token(admin))
                         .contentType(APPLICATION_JSON).content(updateBody(replacement, destination, 100, "ACTIVE")))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("ROUTE_ENDPOINTS_LOCKED"));
-        mvc.perform(put("/api/admin/routes/" + route).header("Authorization", token(admin))
+        mockMvc.perform(put("/api/admin/routes/" + route).header("Authorization", token(admin))
                         .contentType(APPLICATION_JSON).content(updateBody(origin, destination, 100, "INACTIVE")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("INACTIVE"));
-        mvc.perform(put("/api/admin/routes/" + route).header("Authorization", token(admin))
+        mockMvc.perform(put("/api/admin/routes/" + route).header("Authorization", token(admin))
                         .contentType(APPLICATION_JSON).content(updateBody(origin, destination, 100, "ACTIVE")))
                 .andExpect(status().isOk());
         insertTrip(route, vehicle, "SCHEDULED");
-        mvc.perform(put("/api/admin/routes/" + route).header("Authorization", token(admin))
+        mockMvc.perform(put("/api/admin/routes/" + route).header("Authorization", token(admin))
                         .contentType(APPLICATION_JSON).content(updateBody(origin, destination, 100, "INACTIVE")))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("ROUTE_IN_USE"));
@@ -125,16 +125,16 @@ class RouteManagementIntegrationTest {
     @Test void validatesStrictContractAndAuthorization() throws Exception {
         Long origin = insertLocation("Origin", "A");
         Long destination = insertLocation("Destination", "B");
-        mvc.perform(get("/api/admin/routes")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/admin/routes").header("Authorization", token(user))).andExpect(status().isForbidden());
-        mvc.perform(post("/api/admin/routes").header("Authorization", token(admin))
+        mockMvc.perform(get("/api/admin/routes")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/admin/routes").header("Authorization", token(user))).andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/admin/routes").header("Authorization", token(admin))
                         .contentType(APPLICATION_JSON).content(createBody(origin, origin, 60)))
                 .andExpect(status().isBadRequest());
-        mvc.perform(post("/api/admin/routes").header("Authorization", token(admin))
+        mockMvc.perform(post("/api/admin/routes").header("Authorization", token(admin))
                         .contentType(APPLICATION_JSON)
                         .content(createBody(origin, destination, 60).replace("}", ",\"status\":\"ACTIVE\"}")))
                 .andExpect(status().isBadRequest());
-        mvc.perform(get("/api/admin/routes").header("Authorization", token(admin)).param("originId", "0"))
+        mockMvc.perform(get("/api/admin/routes").header("Authorization", token(admin)).param("originId", "0"))
                 .andExpect(status().isBadRequest());
     }
 
@@ -144,30 +144,30 @@ class RouteManagementIntegrationTest {
         String request = createBody(origin, destination, 60);
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
-        ExecutorService pool = Executors.newFixedThreadPool(2);
+        ExecutorService executorService = Executors.newFixedThreadPool(2);
         try {
             Callable<Integer> create = () -> {
                 ready.countDown();
                 if (!start.await(10, TimeUnit.SECONDS)) throw new AssertionError("Concurrent create timed out");
-                return mvc.perform(post("/api/admin/routes").header("Authorization", token(admin))
+                return mockMvc.perform(post("/api/admin/routes").header("Authorization", token(admin))
                                 .contentType(APPLICATION_JSON).content(request))
                         .andReturn().getResponse().getStatus();
             };
-            Future<Integer> first = pool.submit(create);
-            Future<Integer> second = pool.submit(create);
+            Future<Integer> first = executorService.submit(create);
+            Future<Integer> second = executorService.submit(create);
             assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
             start.countDown();
             assertThat(new Integer[]{first.get(15, TimeUnit.SECONDS), second.get(15, TimeUnit.SECONDS)})
                     .containsExactlyInAnyOrder(201, 409);
-            assertThat(jdbc.queryForObject("SELECT count(*) FROM routes WHERE origin_id = ? AND destination_id = ?",
+            assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM routes WHERE origin_id = ? AND destination_id = ?",
                     Integer.class, origin, destination)).isOne();
         } finally {
-            pool.shutdownNow();
+            executorService.shutdownNow();
         }
     }
 
     private Long insertUser(String role, String prefix) {
-        return jdbc.queryForObject("""
+        return jdbcTemplate.queryForObject("""
                 INSERT INTO users(full_name,email,password,phone,role_id,status,email_verified)
                 VALUES ('Test', ?, 'test-hash', '0901234567',
                         (SELECT id FROM roles WHERE name = ?), 'ACTIVE', true) RETURNING id
@@ -175,34 +175,34 @@ class RouteManagementIntegrationTest {
     }
 
     private Long insertLocation(String name, String province) {
-        return jdbc.queryForObject("INSERT INTO locations(name,province,address) VALUES (?, ?, ?) RETURNING id",
+        return jdbcTemplate.queryForObject("INSERT INTO locations(name,province,address) VALUES (?, ?, ?) RETURNING id",
                 Long.class, name + " " + suffix, province, "Address " + suffix);
     }
 
     private Long insertRoute(Long origin, Long destination, String status) {
-        return jdbc.queryForObject("INSERT INTO routes(origin_id,destination_id,estimated_duration_minutes,status) VALUES (?, ?, 90, ?) RETURNING id",
+        return jdbcTemplate.queryForObject("INSERT INTO routes(origin_id,destination_id,estimated_duration_minutes,status) VALUES (?, ?, 90, ?) RETURNING id",
                 Long.class, origin, destination, status);
     }
 
     private Long insertVehicle() {
-        Long operator = jdbc.queryForObject("""
+        Long operator = jdbcTemplate.queryForObject("""
                 INSERT INTO bus_operators(name,address,phone,email,status)
                 VALUES (?, 'Address', '0901234567', ?, 'ACTIVE') RETURNING id
                 """, Long.class, "Operator " + suffix, "operator" + suffix + "@route-test.test");
-        return jdbc.queryForObject("""
+        return jdbcTemplate.queryForObject("""
                 INSERT INTO vehicles(operator_id,license_plate,vehicle_type,seat_capacity,status)
                 VALUES (?, ?, 'SLEEPER', 40, 'ACTIVE') RETURNING id
                 """, Long.class, operator, "51A" + suffix.toUpperCase());
     }
 
     private void insertTrip(Long route, Long vehicle, String status) {
-        jdbc.update("""
+        jdbcTemplate.update("""
                 INSERT INTO trips(route_id,vehicle_id,departure_time,arrival_time,price,available_seats,status)
                 VALUES (?, ?, now(), now() + interval '2 hour', 100000, 40, ?)
                 """, route, vehicle, status);
     }
 
-    private String token(Long userId) { return "Bearer " + jwt.issue(userId).value(); }
+    private String token(Long userId) { return "Bearer " + jwtService.issue(userId).value(); }
 
     private String createBody(Long origin, Long destination, int duration) {
         return """

@@ -1,9 +1,7 @@
 package com.example.busbooking.config;
 
-import com.example.busbooking.business.command.RegisterCommand;
-import com.example.busbooking.business.port.repository.*;
-import com.example.busbooking.business.port.security.PasswordHasher;
-import com.example.busbooking.business.service.*;
+import com.example.busbooking.dto.auth.request.RegisterRequest;
+import com.example.busbooking.service.BootstrapSuperAdminService;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -12,22 +10,14 @@ import org.springframework.context.annotation.*;
 @Configuration
 @EnableConfigurationProperties(BootstrapSuperAdminProperties.class)
 public class UserConfig {
-    @Bean public UserService userService(UserRepository users) { return new UserService(users); }
-    @Bean public RoleManagementService roleManagementService(UserRepository users, RoleManagementRepository roles) {
-        return new RoleManagementService(users, roles);
-    }
-    @Bean public BootstrapSuperAdminService bootstrapSuperAdminService(UserRepository users, RoleRepository roles,
-            PasswordHasher passwords, EmailVerificationService verification) {
-        return new BootstrapSuperAdminService(users, roles, passwords, verification);
-    }
-
     @Bean
-    public ApplicationRunner superAdminBootstrapRunner(BootstrapSuperAdminProperties properties,
-            BootstrapSuperAdminService service) {
+    public ApplicationRunner superAdminBootstrapRunner(BootstrapSuperAdminProperties bootstrapSuperAdminProperties,
+            BootstrapSuperAdminService bootstrapSuperAdminService) {
         return arguments -> {
-            if (!properties.isEnabled()) { return; }
-            var result = service.bootstrap(new RegisterCommand(properties.getFullName(), properties.getEmail(),
-                    properties.getPassword(), properties.getPhone()));
+            if (!bootstrapSuperAdminProperties.isEnabled()) { return; }
+            var result = bootstrapSuperAdminService.bootstrap(new RegisterRequest(
+                    bootstrapSuperAdminProperties.getFullName(), bootstrapSuperAdminProperties.getEmail(),
+                    bootstrapSuperAdminProperties.getPassword(), bootstrapSuperAdminProperties.getPhone()));
             LoggerFactory.getLogger(UserConfig.class)
                     .info("Super admin bootstrap completed: {}. Email verification is required before login", result);
         };

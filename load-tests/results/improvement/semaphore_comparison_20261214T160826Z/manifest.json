@@ -1,0 +1,75 @@
+{
+  "timestamp_utc": "2026-12-14T16:48:16.202834+00:00",
+  "repo_ref": "experiment/booking-semaphore-per-trip",
+  "jar_commit": "6996e2583978ea2ed52e0ec6b6d62eb8bb818548",
+  "jar_sha256": "c4cc1ec185d0cb46a047f2e936e6eb15eb3250f65619a444855602b341b18ea4",
+  "scripts_sha256": {
+    "datasets/large_dataset.sql": "adbbf9877161c5f5a72c21fb2110cdef3d3fffc4a439df143b234ebb97f62035",
+    "datasets/seed_large_dataset.sh": "28649a20be3001b16e42c582541bba051369c57da3c820bc8b421c4f52f9ea8f",
+    "scripts/make_tokens.py": "f25df6724dc90db13826a3bc4a7ba80dbcd8291eb05a907a72384e01f0b89c49",
+    "scripts/hot_trip_booking_locust.py": "864c13725528ed25845354589e9c7944fef96db7ff9fae4de48253b3e66fd9e0",
+    "scripts/trip_isolation_locust.py": "7dae49ea52faa309cf17b8f3bf43cc0a380536971a136b695e09bb79ceec3520",
+    "scripts/seat_burst.py": "0c32ef75fbb9ba27a0ac4a57b6231a0a94c7207c65f7588768570e8fce2dc80c"
+  },
+  "java_version": "openjdk version \"21.0.13.1\" 2026-11-17 LTS",
+  "jvm_options": [
+    "-Xms256m",
+    "-Xmx1024m",
+    "-Duser.timezone=UTC"
+  ],
+  "postgres_client_version": "psql (PostgreSQL) 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)",
+  "redis_version": "Redis server v=7.0.15 sha=00000000:0 malloc=jemalloc-5.3.0 bits=64 build=9d5b9ad0902a17d6",
+  "locust_version": "locust 2.47.0 from /usr/local/lib/python3.13/dist-packages/locust (Python 3.13.18)",
+  "cpu_model": "Intel(R) Xeon(R) CPU @ 2.20GHz",
+  "logical_cpus": 4,
+  "ram_gb": 31.35,
+  "run_seconds": 60,
+  "runs_per_level": 3,
+  "warmup_seconds": 15,
+  "levels": {
+    "hot_trip": [
+      20,
+      100,
+      400
+    ],
+    "trip_isolation": [
+      4,
+      404
+    ]
+  },
+  "dataset": {
+    "trips": 100005,
+    "bookings": 284940,
+    "users": 500,
+    "routes": 300
+  },
+  "trip_a": 100001,
+  "trip_b": 409,
+  "checks": {
+    "global": {
+      "unbalanced_trips": 0,
+      "all_bursts_sold_out": true
+    },
+    "per_trip": {
+      "unbalanced_trips": 0,
+      "all_bursts_sold_out": true
+    }
+  },
+  "max_concurrent": 6,
+  "acquire_timeout_ms": 500,
+  "max_per_trip": {
+    "global": 0,
+    "per_trip": 2
+  },
+  "max_waiting": {
+    "global": null,
+    "per_trip": 64
+  },
+  "order": [
+    "global",
+    "per_trip"
+  ],
+  "db_pool_size": 10,
+  "lock_timeout_ms": 2000,
+  "embedded_source": false
+}

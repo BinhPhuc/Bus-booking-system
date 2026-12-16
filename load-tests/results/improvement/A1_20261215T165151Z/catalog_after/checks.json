@@ -1,0 +1,111 @@
+[
+  {
+    "pair": "catalog",
+    "side": "after",
+    "check": "unfiltered_1",
+    "returned": 20,
+    "total": 62803
+  },
+  {
+    "pair": "catalog",
+    "side": "after",
+    "check": "unfiltered_5",
+    "returned": 20,
+    "total": 62803
+  },
+  {
+    "pair": "catalog",
+    "side": "after",
+    "check": "admin_locations_5",
+    "returned": 20,
+    "total": 40
+  },
+  {
+    "pair": "catalog",
+    "side": "after",
+    "check": "admin_operators_5",
+    "returned": 20,
+    "total": 20
+  },
+  {
+    "pair": "catalog",
+    "side": "after",
+    "check": "admin_routes_5",
+    "returned": 20,
+    "total": 300
+  },
+  {
+    "pair": "catalog",
+    "side": "after",
+    "check": "admin_vehicles_5",
+    "returned": 20,
+    "total": 505
+  },
+  {
+    "pair": "catalog",
+    "side": "after",
+    "check": "admin_trips_5",
+    "returned": 20,
+    "total": 5642
+  },
+  {
+    "pair": "catalog",
+    "side": "after",
+    "check": "admin_bookings_5",
+    "returned": 20,
+    "total": 572
+  },
+  {
+    "pair": "catalog",
+    "side": "after",
+    "check": "plan_route_count",
+    "ms": 0.265,
+    "rows": 1
+  },
+  {
+    "pair": "catalog",
+    "side": "after",
+    "check": "plan_route_data",
+    "ms": 0.732,
+    "rows": 20
+  },
+  {
+    "pair": "catalog",
+    "side": "after",
+    "check": "capture_route",
+    "correct": true
+  },
+  {
+    "pair": "catalog",
+    "side": "after",
+    "check": "plan_user_unsupported",
+    "correct": false,
+    "reason": "unexpected SQL parameters"
+  },
+  {
+    "pair": "catalog",
+    "side": "after",
+    "check": "plan_user_unsupported",
+    "correct": false,
+    "reason": "unexpected SQL parameters"
+  },
+  {
+    "pair": "catalog",
+    "side": "after",
+    "check": "capture_user",
+    "correct": false
+  },
+  {
+    "pair": "catalog",
+    "side": "after",
+    "check": "plan_trip_unsupported",
+    "correct": false,
+    "reason": "unexpected SQL parameters"
+  },
+  {
+    "pair": "catalog",
+    "side": "after",
+    "check": "capture_trip",
+    "correct": false
+  }
+]

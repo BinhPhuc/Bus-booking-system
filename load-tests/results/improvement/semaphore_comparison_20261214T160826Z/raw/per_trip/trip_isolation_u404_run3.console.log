@@ -1,0 +1,32 @@
+[2026-12-14 16:47:13,976] 7c3a776d0251/INFO/locust.main: Starting Locust 2.47.0
+[2026-12-14 16:47:13,977] 7c3a776d0251/INFO/locust.main: Run time limit set to 60 seconds
+[2026-12-14 16:47:13,978] 7c3a776d0251/INFO/locust.runners: Ramping to 404 users at a rate of 40.00 per second
+[2026-12-14 16:47:24,091] 7c3a776d0251/INFO/locust.runners: All users spawned: {"HotTripUser": 400, "OtherTripUser": 4} (404 total users)
+[2026-12-14 16:47:34,024] 7c3a776d0251/WARNING/root: CPU usage above 90%! This may constrain your throughput and may even give inconsistent response time measurements! See https://docs.locust.io/en/stable/running-distributed.html for how to distribute the load over multiple CPU cores or machines
+[2026-12-14 16:48:13,654] 7c3a776d0251/INFO/locust.main: --run-time limit reached, shutting down
+[2026-12-14 16:48:14,207] 7c3a776d0251/WARNING/locust.runners: CPU usage was too high at some point during the test! See https://docs.locust.io/en/stable/running-distributed.html for how to distribute the load over multiple CPU cores or machines
+[2026-12-14 16:48:14,207] 7c3a776d0251/INFO/locust.main: Shutting down (exit code 1)
+Type     Name                                                                          # reqs      # fails |    Avg     Min     Max    Med |   req/s  failures/s
+--------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
+DELETE   DELETE booking B                                                                 372     0(0.00%) |     97       7     220    110 |    6.18        0.00
+POST     POST booking A                                                                 28884 15981(55.33%) |    342       2    2527    160 |  479.57      265.34
+POST     POST booking B                                                                   373     1(0.27%) |    119       7    1584    130 |    6.19        0.02
+--------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
+         Aggregated                                                                     29629 15982(53.94%) |    336       2    2527    150 |  491.94      265.35
+
+Response time percentiles (approximated)
+Type     Name                                                                                  50%    66%    75%    80%    90%    95%    98%    99%  99.9% 99.99%   100% # reqs
+--------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
+DELETE   DELETE booking B                                                                      110    120    120    120    130    140    170    180    220    220    220    372
+POST     POST booking A                                                                        160    400    420    430    470   1500   1800   2000   2300   2400   2500  28884
+POST     POST booking B                                                                        130    130    140    140    150    170    200    280   1600   1600   1600    373
+--------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
+         Aggregated                                                                            150    400    420    430    470   1500   1800   2000   2200   2400   2500  29629
+
+Error report
+# occurrences      Error                                                                                               
+------------------|---------------------------------------------------------------------------------------------------------------------------------------------
+15981              POST POST booking A: HTTP 503                                                                       
+1                  POST POST booking B: HTTP 503                                                                       
+------------------|---------------------------------------------------------------------------------------------------------------------------------------------
+

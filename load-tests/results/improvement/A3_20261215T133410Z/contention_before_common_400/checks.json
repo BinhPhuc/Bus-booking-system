@@ -1,0 +1,19 @@
+[
+  {
+    "pair": "contention",
+    "side": "before",
+    "check": "common_400",
+    "verified": true,
+    "seat_mismatches": 0,
+    "pending": 0,
+    "created": 2039,
+    "cancelled": 2039,
+    "http_books": 2039,
+    "http_cancels": 2039,
+    "accounts": 1035,
+    "http_accounts": 1035,
+    "queued": 0,
+    "missing_receipts": 0,
+    "duplicate_receipts": 0
+  }
+]

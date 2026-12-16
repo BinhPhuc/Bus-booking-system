@@ -1,0 +1,312 @@
+{
+  "config": {
+    "item": "B1",
+    "title": "Email OTP v\u00e0 outbox",
+    "pairs": [
+      [
+        "outbox",
+        "25d721428376b9855d6c8ea070ba711896b42b2a",
+        "3c52abe6bdc1d9765d4375adaafea545d6d93617"
+      ]
+    ],
+    "description": "20 ng\u01b0\u1eddi \u0111\u0103ng k\u00fd khi SMTP nh\u1eadn th\u01b0 r\u1ed3i treo \u1edf b\u01b0\u1edbc ch\u00e0o. Kh\u00f4i ph\u1ee5c SMTP v\u00e0 theo d\u00f5i h\u00e0ng \u0111\u1ee3i t\u1ed1i \u0111a 600 gi\u00e2y m\u1ed7i giai \u0111o\u1ea1n. H\u1ea1n m\u1ee9c \u0111\u0103ng k\u00fd \u0111\u01b0\u1ee3c n\u00e2ng nh\u01b0 nhau l\u00ean 1.000.000/ph\u00fat.",
+    "note": "Hai ch\u1ebf \u0111\u1ed9 SMTP d\u00f9ng d\u1eef li\u1ec7u v\u00e0 worker ri\u00eang. Th\u1eddi gian g\u1eedi t\u00ednh t\u1eeb l\u00fac b\u1eaft \u0111\u1ea7u \u0111\u0103ng k\u00fd t\u1edbi khi SMTP th\u1eed nghi\u1ec7m nh\u1eadn th\u01b0. Sau t\u1ed1i \u0111a 600 gi\u00e2y, queued_unreceived l\u00e0 th\u01b0 ch\u01b0a nh\u1eadn c\u00f2n trong h\u00e0ng \u0111\u1ee3i, missing l\u00e0 th\u01b0 ch\u01b0a nh\u1eadn v\u00e0 kh\u00f4ng c\u00f2n trong h\u00e0ng \u0111\u1ee3i. Ch\u1ec9 \u0111\u1ecdc drain_seconds khi drain_completed l\u00e0 true. B\u1ea3n \u0111\u1ed3ng b\u1ed9 c\u00f3 th\u1ec3 t\u1ea1o t\u00e0i kho\u1ea3n d\u00f9 tr\u1ea3 503.",
+    "show": [
+      "ok_rps",
+      "p95_ms",
+      "error_pct",
+      "http_201",
+      "http_503",
+      "p95_ok_ms",
+      "http_503_pct"
+    ],
+    "warmup": 15,
+    "repeat": 3,
+    "seconds": 60,
+    "workload": {
+      "id": "bus-mixed-v1",
+      "levels": [
+        20,
+        100,
+        400
+      ],
+      "think_seconds": [
+        0.2,
+        0.6
+      ],
+      "seed": 10000,
+      "users": 480,
+      "cycle": [
+        "search_hot",
+        "locations",
+        "detail",
+        "search_many",
+        "history",
+        "booking",
+        "search_hot",
+        "locations",
+        "search_many",
+        "detail",
+        "history",
+        "search_hot",
+        "register",
+        "search_many",
+        "locations",
+        "booking",
+        "detail",
+        "search_hot",
+        "search_many",
+        "history"
+      ]
+    }
+  },
+  "anchor": "2026-12-15",
+  "utc": "2026-12-15T16:57:24.488862+00:00",
+  "cpus": 4,
+  "ram_gb": 31.35,
+  "python": "3.13.18",
+  "cpu_model": "Intel(R) Xeon(R) CPU @ 2.20GHz",
+  "java": "openjdk version \"21.0.13.1\" 2026-11-17 LTS\nOpenJDK Runtime Environment Corretto-21.0.13.1.2 (build 21.0.13.1+2-LTS)\nOpenJDK 64-Bit Server VM Corretto-21.0.13.1.2 (build 21.0.13.1+2-LTS, mixed mode, sharing)",
+  "redis": "Redis server v=7.0.15 sha=00000000:0 malloc=jemalloc-5.3.0 bits=64 build=9d5b9ad0902a17d6",
+  "nginx": "nginx version: nginx/1.24.0 (Ubuntu)",
+  "dependencies": [
+    "aiohappyeyeballs==2.7.1",
+    "aiohttp==3.13.3",
+    "aiosignal==1.4.0",
+    "attrs==26.1.0",
+    "frozenlist==1.8.0",
+    "idna==3.22",
+    "multidict==6.9.1",
+    "propcache==0.5.4",
+    "psutil==7.1.3",
+    "psycopg2-binary==2.9.11",
+    "redis==6.4.0",
+    "yarl==1.25.1"
+  ],
+  "hashes": {
+    "common_workload.py": "9c300e845c6951f9035db1b80bfd5015d01039aabaa2e1873cdb0ad0d2591ffc",
+    "measure.py": "c59e22531f51457d00c21faad5fe9c2f9dfe6b0b06dbd0c44333be391b17427d",
+    "infra.py": "4a16d659f5f72a1ab7ce39d63d9368a1fbe7a3142d7d72f4ef162107560acf14",
+    "large_dataset.sql": "b6f19ae566100d58d309978f52d7bc4a9fb6a3ea984f81a03d4aaa2278385426",
+    "kaggle.sh": "d44d26f8a8943286f7c16af1f32ba8f86a4b7cd111c124b1aeecbe37efb37c5d",
+    "requirements.txt": "56b1e4f15436066750d45af9c56774c6f4d245008d23fc02f1dab70fd6f2175a",
+    "bench.py": "f0050ed2047010d7172efe7b4347247738da8b3080193c6540c0a0ddf1d46664",
+    "scenario.py": "54740bfd4957cd760cbd2071c73d84db324f4e7d3ee684960b111f785b110751",
+    "3c52abe6bdc1d9765d4375adaafea545d6d93617.jar": "2642a8141187fd7bf24fb9afa9b8028353554cc6800445171d95c26ad93b5e10",
+    "25d721428376b9855d6c8ea070ba711896b42b2a.jar": "75323013bab394f3b1b45cc5023e82d33e379c189de51d578b60360ebcf5e140"
+  },
+  "arms": [
+    {
+      "name": "outbox_before_common_20",
+      "pair": "outbox",
+      "side": "before",
+      "common_vu": 20,
+      "sha": "25d721428376b9855d6c8ea070ba711896b42b2a",
+      "jar": "25d721428376b9855d6c8ea070ba711896b42b2a.jar",
+      "variant": "",
+      "patch_sha256": null,
+      "counts": {
+        "users": 500,
+        "routes": 300,
+        "trips": 100005,
+        "bookings": 284940
+      },
+      "fixture": "2802c3b967618791892cdd8a3c348e6a",
+      "postgres": "16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)",
+      "prometheus": true,
+      "principal_ttl": null,
+      "backends": 1
+    },
+    {
+      "name": "outbox_after_common_20",
+      "pair": "outbox",
+      "side": "after",
+      "common_vu": 20,
+      "sha": "3c52abe6bdc1d9765d4375adaafea545d6d93617",
+      "jar": "3c52abe6bdc1d9765d4375adaafea545d6d93617.jar",
+      "variant": "",
+      "patch_sha256": null,
+      "counts": {
+        "users": 500,
+        "routes": 300,
+        "trips": 100005,
+        "bookings": 284940
+      },
+      "fixture": "2802c3b967618791892cdd8a3c348e6a",
+      "postgres": "16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)",
+      "prometheus": true,
+      "principal_ttl": null,
+      "backends": 1
+    },
+    {
+      "name": "outbox_before_common_100",
+      "pair": "outbox",
+      "side": "before",
+      "common_vu": 100,
+      "sha": "25d721428376b9855d6c8ea070ba711896b42b2a",
+      "jar": "25d721428376b9855d6c8ea070ba711896b42b2a.jar",
+      "variant": "",
+      "patch_sha256": null,
+      "counts": {
+        "users": 500,
+        "routes": 300,
+        "trips": 100005,
+        "bookings": 284940
+      },
+      "fixture": "2802c3b967618791892cdd8a3c348e6a",
+      "postgres": "16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)",
+      "prometheus": true,
+      "principal_ttl": null,
+      "backends": 1
+    },
+    {
+      "name": "outbox_after_common_100",
+      "pair": "outbox",
+      "side": "after",
+      "common_vu": 100,
+      "sha": "3c52abe6bdc1d9765d4375adaafea545d6d93617",
+      "jar": "3c52abe6bdc1d9765d4375adaafea545d6d93617.jar",
+      "variant": "",
+      "patch_sha256": null,
+      "counts": {
+        "users": 500,
+        "routes": 300,
+        "trips": 100005,
+        "bookings": 284940
+      },
+      "fixture": "2802c3b967618791892cdd8a3c348e6a",
+      "postgres": "16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)",
+      "prometheus": true,
+      "principal_ttl": null,
+      "backends": 1
+    },
+    {
+      "name": "outbox_before_common_400",
+      "pair": "outbox",
+      "side": "before",
+      "common_vu": 400,
+      "sha": "25d721428376b9855d6c8ea070ba711896b42b2a",
+      "jar": "25d721428376b9855d6c8ea070ba711896b42b2a.jar",
+      "variant": "",
+      "patch_sha256": null,
+      "counts": {
+        "users": 500,
+        "routes": 300,
+        "trips": 100005,
+        "bookings": 284940
+      },
+      "fixture": "2802c3b967618791892cdd8a3c348e6a",
+      "postgres": "16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)",
+      "prometheus": true,
+      "principal_ttl": null,
+      "backends": 1
+    },
+    {
+      "name": "outbox_after_common_400",
+      "pair": "outbox",
+      "side": "after",
+      "common_vu": 400,
+      "sha": "3c52abe6bdc1d9765d4375adaafea545d6d93617",
+      "jar": "3c52abe6bdc1d9765d4375adaafea545d6d93617.jar",
+      "variant": "",
+      "patch_sha256": null,
+      "counts": {
+        "users": 500,
+        "routes": 300,
+        "trips": 100005,
+        "bookings": 284940
+      },
+      "fixture": "2802c3b967618791892cdd8a3c348e6a",
+      "postgres": "16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)",
+      "prometheus": true,
+      "principal_ttl": null,
+      "backends": 1
+    },
+    {
+      "name": "outbox_before_ok",
+      "pair": "outbox",
+      "side": "before",
+      "common_vu": null,
+      "sha": "25d721428376b9855d6c8ea070ba711896b42b2a",
+      "jar": "25d721428376b9855d6c8ea070ba711896b42b2a.jar",
+      "variant": "ok",
+      "patch_sha256": null,
+      "counts": {
+        "users": 500,
+        "routes": 300,
+        "trips": 100005,
+        "bookings": 284940
+      },
+      "fixture": "2802c3b967618791892cdd8a3c348e6a",
+      "postgres": "16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)",
+      "prometheus": true,
+      "principal_ttl": null,
+      "backends": 1
+    },
+    {
+      "name": "outbox_after_ok",
+      "pair": "outbox",
+      "side": "after",
+      "common_vu": null,
+      "sha": "3c52abe6bdc1d9765d4375adaafea545d6d93617",
+      "jar": "3c52abe6bdc1d9765d4375adaafea545d6d93617.jar",
+      "variant": "ok",
+      "patch_sha256": null,
+      "counts": {
+        "users": 500,
+        "routes": 300,
+        "trips": 100005,
+        "bookings": 284940
+      },
+      "fixture": "2802c3b967618791892cdd8a3c348e6a",
+      "postgres": "16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)",
+      "prometheus": true,
+      "principal_ttl": null,
+      "backends": 1
+    },
+    {
+      "name": "outbox_before_hang",
+      "pair": "outbox",
+      "side": "before",
+      "common_vu": null,
+      "sha": "25d721428376b9855d6c8ea070ba711896b42b2a",
+      "jar": "25d721428376b9855d6c8ea070ba711896b42b2a.jar",
+      "variant": "hang",
+      "patch_sha256": null,
+      "counts": {
+        "users": 500,
+        "routes": 300,
+        "trips": 100005,
+        "bookings": 284940
+      },
+      "fixture": "2802c3b967618791892cdd8a3c348e6a",
+      "postgres": "16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)",
+      "prometheus": true,
+      "principal_ttl": null,
+      "backends": 1
+    },
+    {
+      "name": "outbox_after_hang",
+      "pair": "outbox",
+      "side": "after",
+      "common_vu": null,
+      "sha": "3c52abe6bdc1d9765d4375adaafea545d6d93617",
+      "jar": "3c52abe6bdc1d9765d4375adaafea545d6d93617.jar",
+      "variant": "hang",
+      "patch_sha256": null,
+      "counts": {
+        "users": 500,
+        "routes": 300,
+        "trips": 100005,
+        "bookings": 284940
+      },
+      "fixture": "2802c3b967618791892cdd8a3c348e6a",
+      "postgres": "16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)",
+      "prometheus": true,
+      "principal_ttl": null,
+      "backends": 1
+    }
+  ],
+  "complete": true,
+  "protocol": "ddf838aa75b8011b30f74cb9058c0f93caad9f116983d556e68adfbde4eeb953"
+}

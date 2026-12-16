@@ -18,7 +18,7 @@ Các mã HTTP thường gặp: `200` (đọc/cập nhật/hủy mềm thành cô
 
 ### Phân trang
 
-Áp dụng cho `GET /api/trips` và các danh sách `GET /api/admin/{trips,bookings,locations,operators,routes,vehicles}`. Có thể kết hợp tham số phân trang với các bộ lọc của từng endpoint.
+Áp dụng cho `GET /api/trips`, `GET /api/users/me/bookings` và các danh sách `GET /api/admin/{trips,bookings,locations,operators,routes,vehicles}`. Có thể kết hợp tham số phân trang với các bộ lọc của từng endpoint.
 
 - `page` bắt đầu từ 0, mặc định là 0.
 - `limit` từ 1 đến 100, mặc định là 20. `page × limit` tối đa là `2147483647`. Tham số không hợp lệ trả về HTTP `400` với `ErrorResponse`.
@@ -109,14 +109,14 @@ Content-Type: application/json
 - `resend-verification` dùng phản hồi chung để hạn chế dò tìm tài khoản. OTP mới vô hiệu hóa mã trước đó.
 - Mật khẩu lưu dưới dạng hash BCrypt; không trả hash trong JSON. Đăng ký yêu cầu mật khẩu không trắng, tối thiểu 8 ký tự và tối đa 72 byte UTF-8; login yêu cầu mật khẩu không rỗng, tối đa 72 byte UTF-8. JWT chỉ được cấp khi đăng nhập thành công.
 - JWT được xác minh ở security filter; quyền và tình trạng tài khoản được kiểm tra theo dữ liệu hiện hành. Mặc định TTL được mô tả là 24 giờ; giá trị triển khai lấy theo cấu hình.
-- Các endpoint auth còn áp dụng giới hạn tần suất theo IP/endpoint trong cấu hình hiện tại (mặc định trong tài liệu cũ: register 5, login 10, verify 20, resend 5 yêu cầu/60 giây). Đây là bộ đếm trong bộ nhớ; **không phải rate limiter dùng chung nhiều instance**.
+- Các endpoint auth còn áp dụng giới hạn tần suất theo IP/endpoint trong cấu hình hiện tại (mặc định trong tài liệu cũ: register 5, login 10, verify 20, resend 5 yêu cầu/60 giây). Bộ đếm nằm trong Redis nên dùng chung giữa các backend; vượt giới hạn trả `429` kèm header `Retry-After`. Khi Redis lỗi, các endpoint này trả `503 RATE_LIMITER_UNAVAILABLE` kèm `Retry-After: 5`; đăng ký, đăng nhập và xác minh email tạm gián đoạn.
 
 ### 4.3.2. User Profile, Booking History
 | API | Ý nghĩa | Quy tắc chính |
 |---|---|---|
 | `GET /api/users/me` | Xem profile | `200 UserResponse` của JWT hiện tại; không nhận userId từ client |
 | `PUT /api/users/me` | Sửa profile | Bắt buộc `fullName`, `phone` theo validation xác thực; trả `200 UserResponse`; không cho tự sửa email, role, password hoặc trạng thái |
-| `GET /api/users/me/bookings` | Lịch sử Booking cá nhân | Chỉ USER được đọc danh sách Booking của mình; ADMIN/SUPER_ADMIN bị từ chối |
+| `GET /api/users/me/bookings` | Lịch sử Booking cá nhân | Chỉ USER được đọc danh sách Booking của mình; ADMIN/SUPER_ADMIN bị từ chối. Nhận `page`, `limit` và trả dạng [phân trang](#phân-trang), mới nhất trước (`bookedAt` giảm dần, rồi `id` giảm dần) |
 
 ```json
 {
@@ -157,6 +157,7 @@ Ví dụ tạo Booking:
 POST /api/bookings
 Content-Type: application/json
 Authorization: Bearer <token>
+Idempotency-Key: 3f1c9a52-7b4e-4f0a-9d21-6c8e2b5a1f44
 ```
 
 ```json
@@ -170,7 +171,13 @@ Authorization: Bearer <token>
 
 Tạo thành công: `201 Created`, response chứa thông tin Booking (mã Booking, chuyến xe, số lượng, giá, trạng thái, thời điểm đặt). Booking đã hủy có trạng thái `CANCELLED`; các Booking hợp lệ mới được tạo có trạng thái `CONFIRMED` theo hợp đồng hiện tại.
 
-**Tính nhất quán:** `BookingService` dùng `@Transactional`; tạo Booking khóa Trip bằng `PESSIMISTIC_WRITE`, giảm ghế bằng update có điều kiện không âm rồi lưu Booking. Hủy khóa Booking rồi Trip, kiểm tra capacity, hoàn ghế rồi đổi trạng thái. Hết ghế trả `409 INSUFFICIENT_SEATS`; Trip không `SCHEDULED`, hủy lặp hoặc không thể hoàn ghế trả `400 BUSINESS_ERROR`. Không coi mọi `409` là sự cố hạ tầng.
+**Gửi lại an toàn:** header `Idempotency-Key` không bắt buộc, dài tối đa 100 ký tự và không được trắng. Client tạo một khóa mới (nên dùng UUID) cho mỗi lần đặt vé và giữ nguyên khóa khi gửi lại.
+
+- Gửi lại cùng khóa và cùng nội dung trả `201` với booking đã tạo (theo trạng thái hiện tại), không trừ thêm ghế, kể cả khi chuyến đã hết ghế.
+- Dùng lại khóa cho nội dung khác trả `409 IDEMPOTENCY_KEY_CONFLICT`.
+- Khóa tính riêng theo người dùng. Request thất bại không lưu khóa. Không gửi header thì mỗi request tạo một booking.
+
+[BookingService](../src/main/java/com/example/busbooking/service/BookingService.java) tạo vé trong một giao dịch. Service khóa chuyến bằng `PESSIMISTIC_WRITE`, kiểm tra số ghế, trừ ghế trên entity rồi gọi `flush()` trước khi lưu vé. Lỗi ghi vé sẽ hoàn tác cả thay đổi số ghế. Khi hủy, service khóa vé rồi khóa chuyến, kiểm tra sức chứa, hoàn ghế và đổi trạng thái. Hết ghế trả `409 INSUFFICIENT_SEATS`. Chuyến không ở trạng thái `SCHEDULED` khi đặt, hủy vé lặp hoặc không thể hoàn ghế trả `400 BUSINESS_ERROR`.
 
 ### 4.3.5. Role Management
 
@@ -297,7 +304,13 @@ Kết quả lỗi phải được chuẩn hóa bởi exception/security boundary
 
 ## 4.5. OpenAPI, Swagger
 
-Swagger UI và JSON OpenAPI phụ thuộc profile/cấu hình đang bật. Bản JSON hiện tại thiếu response `200` cho login, auth/me, profile GET/PUT và đổi role, thiếu schema `LoginResponse`/`CurrentUserResponse`; các request auth/profile chưa thể hiện đầy đủ `required` và validation `@AuthField`. Có 32 operation nghiệp vụ khớp controller; 7 operation `/error` ghi `200` là đặc tả sai của error controller nội bộ, thực tế trả status lỗi từ error dispatch (mặc định 500), không tính là API nghiệp vụ. Các hạn chế này chưa được sửa trong JSON. Với backend local chạy trên cổng `8085`, địa chỉ thường dùng:
+[Bản OpenAPI](openapi.json) phản ánh nội dung do Springdoc sinh tại `/v3/api-docs`. Có 33 thao tác nghiệp vụ dưới `/api`, bao gồm xóa địa điểm và các API phân trang. Bảy thao tác của `/error` phục vụ xử lý lỗi nội bộ. Khi kiểm tra phản hồi, cần lưu ý các giới hạn của đặc tả.
+
+- Springdoc ghi `200` cho `/error`. Trên thực tế, controller dùng mã lỗi của yêu cầu, mặc định là `500`.
+- Một số thao tác tạo mới trả `201` dù đặc tả ghi `200`, như đã nêu ở mục 4.1.
+- Đặc tả còn thiếu phản hồi `200` cho đăng nhập, `auth/me`, xem hoặc cập nhật hồ sơ và đổi vai trò. Hai schema `LoginResponse`, `CurrentUserResponse` cùng một số ràng buộc `@AuthField` cũng chưa được thể hiện đầy đủ.
+
+Khi chạy backend trực tiếp và bật tài liệu, có thể truy cập hai địa chỉ sau.
 
 - Swagger UI: `http://localhost:8085/swagger-ui/index.html`
 - OpenAPI JSON: `http://localhost:8085/v3/api-docs`

@@ -130,22 +130,11 @@ Không có chuyến nào bị bán vượt ghế.
 
 **Vấn đề:** mỗi request kèm token đều đọc lại thông tin người dùng từ database.
 
-**Xử lý:**
+Sau khi kiểm tra JWT, `CurrentUserLoader.loadById` dùng `@Cacheable` để lấy principal theo ID người dùng. Khi Redis gặp lỗi hoặc thiếu dữ liệu, ứng dụng đọc PostgreSQL và kiểm tra trạng thái tài khoản, xác minh email và quyền. Chỉ tài khoản đủ điều kiện mới được lưu vào Redis. Spring Cache lưu JSON theo khóa `busbooking:auth:principal:v2:{userId}` để tách biệt với định dạng cũ.
 
-- Bộ lọc JWT lưu email và role của người dùng vào Redis, thời hạn 60 giây (`AUTH_PRINCIPAL_CACHE_TTL`; đặt `0` để tắt).
-- Chỉ lưu tài khoản hợp lệ. Tài khoản bị khóa, chưa xác thực email hoặc không tồn tại không bao giờ được lưu.
-- Đổi role qua API thì xóa cache của người đó ngay sau khi transaction commit.
-- Redis lỗi thì đọc thẳng từ database như trước.
+Thời hạn mặc định là 60 giây. Đặt `AUTH_PRINCIPAL_CACHE_TTL=0` để tắt cache. `@CacheEvict` trên `RoleManagementService.changeRole` xóa principal sau khi giao dịch thành công. `@Cacheable(sync = true)` và cơ chế khóa của Spring Data Redis giúp thao tác xóa chờ lượt tải đang chạy cho cùng người dùng trên cả hai backend. Nếu sửa trực tiếp bằng SQL hoặc Redis gặp lỗi khi xóa cache, quyền cũ có thể còn hiệu lực đến khi khóa hết hạn.
 
-**Kết quả mong đợi:** trong 60 giây, các request tiếp theo của cùng một người dùng không truy vấn bảng `users` để xác thực. Thay đổi làm trực tiếp trong database (không qua API) có hiệu lực sau tối đa 60 giây.
-
-**Trạng thái:** đã xong, chưa đo lại bằng notebook.
-
-### B3. Mã nguồn chia theo tầng, các phần phụ thuộc chéo nhau
-
-**Vấn đề:** tài liệu gọi hệ thống là modular monolith, nhưng mã nguồn chia theo tầng kỹ thuật và không có gì ngăn các phần gọi lẫn nhau.
-
-**Xử lý:** thêm test ArchUnit để tự động kiểm tra ranh giới giữa các module. Không tổ chức lại toàn bộ mã nguồn.
+[PrincipalCacheIntegrationTest](../src/test/java/com/example/busbooking/integration/PrincipalCacheIntegrationTest.java) kiểm tra việc dùng lại dữ liệu, hết hạn, đổi quyền, rollback và ghi đồng thời. Các API như `GET /api/auth/me` vẫn đọc dữ liệu nghiệp vụ riêng. Chưa đo lại RPS, p95 và tỷ lệ lỗi bằng notebook pha 2.
 
 ## 7.4. Ngoài phạm vi Pha 2
 
@@ -170,7 +159,7 @@ PostgreSQL vẫn là một instance duy nhất; bản sao hoặc dự phòng cho
 | 7 | Outbox cho email | B1 | Đã xong, chưa đo lại bằng notebook |
 | 8 | Rate limiter dùng Redis | A6 | |
 | 9 | nginx, 2 instance, health check | A7 | |
-| 10 | CI, test ArchUnit, Grafana, log | A5, A7, B3 | |
+| 10 | CI, Grafana, log | A5, A7 | |
 | 11 | Đo lại toàn bộ, lập bảng so sánh trước và sau | | |
 
 Sau mỗi bước 4, 5, 6, 7: build JAR mới và chạy lại notebook, để biết từng thay đổi cải thiện được bao nhiêu.

@@ -1,0 +1,18 @@
+# Kiểm tra tay rate limiter qua nginx (compose.app.yaml). Mặc định login: 10 lần / 60 giây cho mỗi IP.
+@baseUrl = http://localhost:8086
+
+### Gửi 11 lần trong vòng 60 giây: 10 lần đầu trả 401, lần thứ 11 trả 429 kèm Retry-After.
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{"email": "rate.limit@example.com", "password": "WrongPassword123"}
+
+### Header giả bị nginx ghi đè: khi đang bị chặn vẫn trả 429.
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+X-Forwarded-For: 203.0.113.9
+
+{"email": "rate.limit@example.com", "password": "WrongPassword123"}
+
+# Nếu Redis do môi trường triển khai quản lý gặp sự cố, request trả 503 RATE_LIMITER_UNAVAILABLE
+# kèm Retry-After: 5. Không dừng hoặc khởi động Redis bằng file kiểm tra này.

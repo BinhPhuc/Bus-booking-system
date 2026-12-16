@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1000" viewBox="0 0 1200 1000" role="img" aria-labelledby="title desc">
+  <title id="title">Luồng request và rate limiter dùng Redis</title>
+  <desc id="desc">Client gọi nginx, nginx chuyển tiếp IP thật tới một backend. Backend dùng Redis để đếm request và trả kết quả theo hạn mức.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L10,5 L0,10 z" fill="#586174"/></marker>
+    <marker id="arrowBlue" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L10,5 L0,10 z" fill="#2673d9"/></marker>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #263247; }
+      .actor { fill: #e5efff; stroke: #4385ee; stroke-width: 1.5; }
+      .lifeline { stroke: #8c96a5; stroke-width: 1.5; stroke-dasharray: 6 5; }
+      .msg { stroke: #586174; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .response { stroke: #586174; stroke-width: 2; stroke-dasharray: 7 5; fill: none; marker-end: url(#arrow); }
+      .highlight { stroke: #2673d9; stroke-width: 2; fill: none; marker-end: url(#arrowBlue); }
+      .frame { fill: #fff; stroke: #c6ccd6; stroke-width: 1.5; stroke-dasharray: 5 4; }
+      .label { font-size: 18px; }
+      .small { font-size: 16px; }
+    </style>
+  </defs>
+  <rect width="1200" height="1000" fill="#ffffff"/>
+  <text x="600" y="42" text-anchor="middle" font-size="25" font-weight="600">Luồng giới hạn request xác thực qua Redis</text>
+
+  <g>
+    <rect class="actor" x="75" y="75" width="190" height="64" rx="5"/><text x="170" y="114" text-anchor="middle" font-size="18">Client</text>
+    <rect class="actor" x="365" y="75" width="190" height="64" rx="5"/><text x="460" y="114" text-anchor="middle" font-size="18">nginx</text>
+    <rect class="actor" x="655" y="75" width="220" height="64" rx="5"/><text x="765" y="114" text-anchor="middle" font-size="18">Backend bất kỳ</text>
+    <rect class="actor" x="965" y="75" width="190" height="64" rx="5"/><text x="1060" y="114" text-anchor="middle" font-size="18">Redis</text>
+    <path class="lifeline" d="M170 139V900 M460 139V900 M765 139V900 M1060 139V900"/>
+  </g>
+
+  <path class="msg" d="M170 190H455"/><text class="label" x="312" y="178" text-anchor="middle">POST /api/auth/login</text>
+  <path class="msg" d="M460 235h52v32h-52"/><text class="small" x="490" y="228" text-anchor="middle">Ghi X-Forwarded-For</text><text class="small" x="490" y="289" text-anchor="middle">bằng IP client</text>
+  <path class="msg" d="M460 325H760"/><text class="label" x="610" y="313" text-anchor="middle">Chuyển tiếp request</text>
+  <path class="msg" d="M765 370h52v32h-52"/><text class="small" x="790" y="363" text-anchor="middle">Lấy IP và endpoint</text>
+  <path class="highlight" d="M765 435H1055"/><text class="label" x="910" y="423" text-anchor="middle">Lua tăng bộ đếm dùng chung</text>
+  <path class="response" d="M1060 480H770"/><text class="small" x="915" y="468" text-anchor="middle">Số lần gọi và TTL</text>
+
+  <rect class="frame" x="105" y="515" width="730" height="355" rx="2"/>
+  <rect x="105" y="515" width="58" height="30" fill="#fff" stroke="#c6ccd6" stroke-width="1"/>
+  <text x="134" y="536" text-anchor="middle" font-size="16">alt</text>
+  <text class="label" x="185" y="539">Trong hạn mức</text>
+  <path class="msg" d="M765 568h52v32h-52"/><text class="small" x="789" y="561" text-anchor="middle">Tiếp tục xử lý</text><text class="small" x="790" y="618" text-anchor="middle">xác thực</text>
+  <path d="M105 645H835" stroke="#c6ccd6" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="label" x="185" y="674">Vượt hạn mức</text>
+  <path class="response" d="M765 710H175"/><text class="label" x="470" y="698" text-anchor="middle">429 + Retry-After</text>
+  <path d="M105 755H835" stroke="#c6ccd6" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="label" x="185" y="784">Redis lỗi hoặc Circuit Breaker mở</text>
+  <path class="response" d="M765 820H175"/><text class="label" x="470" y="808" text-anchor="middle">503 + Retry-After: 5</text>
+
+  <g>
+    <rect class="actor" x="75" y="900" width="190" height="64" rx="5"/><text x="170" y="939" text-anchor="middle" font-size="18">Client</text>
+    <rect class="actor" x="365" y="900" width="190" height="64" rx="5"/><text x="460" y="939" text-anchor="middle" font-size="18">nginx</text>
+    <rect class="actor" x="655" y="900" width="220" height="64" rx="5"/><text x="765" y="939" text-anchor="middle" font-size="18">Backend bất kỳ</text>
+    <rect class="actor" x="965" y="900" width="190" height="64" rx="5"/><text x="1060" y="939" text-anchor="middle" font-size="18">Redis</text>
+  </g>
+</svg>
