@@ -6,11 +6,11 @@
 - Hệ thống truy vấn lại cùng dữ liệu khi người dùng tìm chuyến hoặc xem địa điểm.
 - Mỗi yêu cầu có JWT hợp lệ vẫn phải đọc lại tài khoản từ PostgreSQL.
 - Nhiều người đặt cùng một chuyến có thể làm chậm các thao tác khác.
-- Gửi lại yêu cầu đặt vé có thể tạo vé trùng và trừ ghế hai lần.
 - Đăng ký tài khoản phải chờ gửi email OTP.
+- Bộ đếm yêu cầu xác thực chỉ có hiệu lực trên từng backend.
+- Gửi lại yêu cầu đặt vé có thể tạo vé trùng và trừ ghế hai lần.
 - Dịch vụ phụ thuộc vào một backend duy nhất.
 - Nhóm chưa tự động chạy kiểm thử khi mã nguồn thay đổi.
-- Bộ đếm yêu cầu xác thực chỉ có hiệu lực trên từng backend.
 - Nhóm khó truy vết yêu cầu và xác định nguyên nhân hệ thống phản hồi chậm.
 
 ## 2. Các cải tiến trong pha 2
@@ -29,10 +29,10 @@ Hệ thống chia danh sách chuyến, lịch sử vé và các danh sách quả
 
 | Kịch bản | Chỉ số | Trước | Sau |
 |---|---|---:|---:|
-| Xem danh sách chuyến không lọc (5 người) | Dung lượng phản hồi trung bình | 46,6 MB | **9,4 kB** |
-| Xem danh sách chuyến không lọc (5 người) | Thời gian phản hồi p95 | 8,23 giây | **46,96 ms** |
-| Tìm chuyến theo tuyến và ngày (100 người) | Thời gian phản hồi p95 | 881,04 ms | **29,92 ms** |
-| Xem lịch sử vé (20 người) | Dung lượng phản hồi trung bình | 123 kB | **4,37 kB** |
+| Xem danh sách chuyến không lọc (5 người) | Dung lượng phản hồi trung bình | 46,6 MB | **9,4 kB**<br>**(giảm 99,98%)** |
+| Xem danh sách chuyến không lọc (5 người) | Thời gian phản hồi p95 | 8,23 giây | **46,96 ms**<br>**(giảm 99,4%)** |
+| Tìm chuyến theo tuyến và ngày (100 người) | Thời gian phản hồi p95 | 881,04 ms | **29,92 ms**<br>**(giảm 96,6%)** |
+| Xem lịch sử vé (20 người) | Dung lượng phản hồi trung bình | 123 kB | **4,37 kB**<br>**(giảm 96,4%)** |
 
 ### 2.2. Lưu kết quả tìm chuyến và danh sách địa điểm trên Redis
 
@@ -50,27 +50,11 @@ Hệ thống lưu kết quả tìm chuyến theo bộ lọc và trang trong **45
 
 | Kịch bản | Chỉ số | Trước | Sau |
 |---|---|---:|---:|
-| Tìm lại chuyến với cùng bộ lọc | Số truy vấn đọc PostgreSQL trung bình mỗi yêu cầu | 2,02 | **0,022** |
-| Tìm lại chuyến với cùng bộ lọc | Thời gian phản hồi p95 | 6,63 ms | **2,98 ms** |
-| Mở lại danh sách địa điểm | Số truy vấn đọc PostgreSQL trung bình mỗi yêu cầu | 1,02 | **0,020** |
+| Tìm lại chuyến với cùng bộ lọc | Số truy vấn đọc PostgreSQL trung bình mỗi yêu cầu | 2,02 | **0,022**<br>**(giảm 98,9%)** |
+| Tìm lại chuyến với cùng bộ lọc | Thời gian phản hồi p95 | 6,63 ms | **2,98 ms**<br>**(giảm 55,1%)** |
+| Mở lại danh sách địa điểm | Số truy vấn đọc PostgreSQL trung bình mỗi yêu cầu | 1,02 | **0,020**<br>**(giảm 98%)** |
 
-### 2.3. Lưu tạm thông tin người dùng đã xác thực trên Redis
-
-**Vấn đề ở pha 1:**
-
-Sau khi xác thực JWT, hệ thống vẫn đọc lại tài khoản và quyền từ PostgreSQL cho từng yêu cầu. Khi một người dùng thao tác liên tiếp, cơ sở dữ liệu phải lặp lại cùng một truy vấn.
-
-**Phương pháp:**
-
-Sau khi kiểm tra JWT, hệ thống dùng lại thông tin tài khoản và quyền đã lưu trên Redis trong tối đa **60 giây**. Khi quyền thay đổi, hệ thống xóa bản lưu cũ. Nếu Redis không có dữ liệu hoặc gặp sự cố, hệ thống đọc từ PostgreSQL.
-
-**Kết quả thực nghiệm**
-
-- **Xem chi tiết chuyến**: Với 100 người dùng đồng thời luân phiên sử dụng 480 tài khoản, số lần tra cứu tài khoản tại PostgreSQL **giảm 96,8%**, từ 1.000 xuống khoảng 32 lần trên mỗi 1.000 yêu cầu.
-- **Tải hỗn hợp**: Với 100 người dùng đồng thời, thời gian phản hồi p95 **giảm 13,1%**, từ 103,42 ms xuống 89,87 ms. Hệ thống xử lý 262,26 yêu cầu/giây với **0% lỗi**.
-- **Khi Redis ngừng hoạt động**: Với 20 người dùng đồng thời, **1.521/1.521 yêu cầu** xem lịch sử đặt vé đều thành công.
-
-### 2.4. Circuit Breaker cho luồng đọc Redis
+### 2.3. Circuit Breaker cho luồng đọc Redis
 
 **Vấn đề ở pha 1:**
 
@@ -86,10 +70,28 @@ Khi Redis lỗi liên tiếp, Circuit Breaker tạm ngắt các lượt đọc q
 
 | Trạng thái Redis | Chỉ số | Trước | Sau |
 |---|---|---:|---:|
-| Bị treo | Thời gian phản hồi p95 của yêu cầu thành công | 4,01 giây | **7,82 ms** |
-| Bị treo | Số yêu cầu thành công mỗi giây | 6,3 | **53,1** |
-| Mất kết nối | Thời gian phản hồi p95 của yêu cầu thành công | 4,01 giây | **7,69 ms** |
-| Phục hồi | Số lượt đọc dự phòng | Chưa có số đo | **0** |
+| Bị treo | Thời gian phản hồi p95 của yêu cầu thành công | 4,01 giây | **7,82 ms**<br>**(giảm 99,8%)** |
+| Bị treo | Số yêu cầu thành công mỗi giây | 6,3 | **53,1**<br>**(tăng 742,9%)** |
+| Mất kết nối | Thời gian phản hồi p95 của yêu cầu thành công | 4,01 giây | **7,69 ms**<br>**(giảm 99,8%)** |
+| Phục hồi | Số lượt đọc dự phòng | Chưa có số đo | **0**  |
+
+### 2.4. Lưu tạm thông tin người dùng đã xác thực trên Redis
+
+**Vấn đề ở pha 1:**
+
+Sau khi xác thực JWT, hệ thống vẫn đọc lại tài khoản và quyền từ PostgreSQL cho từng yêu cầu. Khi một người dùng thao tác liên tiếp, cơ sở dữ liệu phải lặp lại cùng một truy vấn.
+
+**Phương pháp:**
+
+Sau khi kiểm tra JWT, hệ thống dùng lại thông tin tài khoản và quyền đã lưu trên Redis trong tối đa **60 giây**. Khi quyền thay đổi, hệ thống xóa bản lưu cũ. Nếu Redis không có dữ liệu hoặc gặp sự cố, hệ thống đọc từ PostgreSQL.
+
+**Kết quả thực nghiệm**
+
+| Kịch bản | Chỉ số | Trước |                       Sau |
+|---|---|---:|--------------------------:|
+| Xem chi tiết chuyến (100 người luân phiên dùng 480 tài khoản) | Số lần tra cứu tài khoản trong PostgreSQL trên 1.000 yêu cầu | 1.000 |       **32**<br>**(giảm 96,8%)** |
+| Tải hỗn hợp (100 người) | Thời gian phản hồi p95 | 103,42 ms | **89,87 ms**<br>**(giảm 13,1%)** |
+| Xem lịch sử đặt vé khi Redis ngừng hoạt động| Số yêu cầu thành công trên tổng số yêu cầu | 8.922/8.922 |           **1.521/1.521** |
 
 ### 2.5. Giới hạn số lượt đặt và hủy vé đồng thời bằng Semaphore
 
@@ -107,25 +109,13 @@ Mỗi backend có 10 kết nối PostgreSQL và dùng Semaphore để xử lý t
 
 | Chỉ số khi xem chuyến khác | Trước | Sau |
 |---|---:|---:|
-| Thời gian phản hồi p95 | 1.393,05 ms | **8,12 ms** |
-| Số lượt xem thành công mỗi giây | 58,90 | **194,41** |
-| Tỷ lệ lỗi | 0% | **0%** |
+| Thời gian phản hồi p95 | 1.393,05 ms | **8,12 ms**<br>**(giảm 99,4%)** |
+| Số lượt xem thành công mỗi giây | 58,90 | **194,41**<br>**(tăng 230,1%)** |
+| Tỷ lệ lỗi | 0% | **0%**<br>**(không đổi)** |
 
 Trong 3 đợt thử nghiệm riêng, mỗi đợt có 1.000 yêu cầu đặt 40 ghế. Hệ thống luôn bán đúng **40 vé mỗi đợt**, không bán vượt số ghế.
 
-### 2.6. Chống đặt vé trùng khi gửi lại yêu cầu
-
-**Vấn đề ở pha 1:**
-
-Nếu người dùng mất kết nối sau khi hệ thống tạo vé nhưng trước khi nhận phản hồi, việc gửi lại yêu cầu có thể tạo thêm vé và trừ ghế lần thứ hai.
-
-**Phương pháp:**
-
-Ứng dụng có thể gửi một mã duy nhất (Idempotency-Key) cho mỗi lần đặt vé và dùng lại mã đó nếu mất phản hồi. Nếu cùng người dùng gửi lại cùng mã và nội dung, hệ thống trả về vé đã tạo. Nếu nội dung thay đổi, hệ thống từ chối yêu cầu.
-
-[Demo](https://drive.google.com/drive/folders/1G_bjEpcm-tZ3RLfkDidG5amPt0frwsYC?usp=drive_link)
-
-### 2.7. Gửi email OTP bất đồng bộ bằng Email Outbox
+### 2.6. Gửi email OTP bất đồng bộ bằng Email Outbox
 
 **Vấn đề ở pha 1:**
 
@@ -141,26 +131,13 @@ Hệ thống lưu tài khoản và yêu cầu gửi OTP trong cùng một giao d
 
 | Chỉ số | Trước | Sau |
 |---|---:|---:|
-| Tỷ lệ lỗi đăng ký | 100% | **0%** |
-| Số lượt đăng ký thành công mỗi giây | 0 | **29,34** |
-| Thời gian phản hồi đăng ký p95 | 5.720 ms | **462 ms** |
+| Tỷ lệ lỗi đăng ký | 100% | **0%**<br>**(giảm 100%)** |
+| Số lượt đăng ký thành công mỗi giây | 0 | **29,34**  |
+| Thời gian phản hồi đăng ký p95 | 5.720 ms | **462 ms**<br>**(giảm 91,9%)** |
 
 Sau khi phục hồi, máy chủ email nhận đủ **5.568/5.568 thư OTP** trong khoảng 3 phút 25 giây, không có thư trùng.
 
-### 2.8. Cân bằng tải giữa hai backend và tự động hóa kiểm thử
-
-**Vấn đề ở pha 1:**
-
-Hệ thống chỉ có một backend. Khi backend dừng, người dùng không thể tra cứu chuyến hay đặt vé. Nhóm cũng chưa có quy trình tự động chạy kiểm thử khi mã nguồn thay đổi.
-
-**Phương pháp:**
-
-- **Cân bằng tải** — nginx phân phối yêu cầu giữa hai backend. Nếu không kết nối được với một backend, nginx tạm ngừng gửi yêu cầu đến đó và chuyển lưu lượng sang backend còn lại.
-- **Kiểm thử tự động** — GitHub Actions chạy kiểm thử cho mỗi pull request và mỗi lần cập nhật nhánh chính. Chỉ khi kiểm thử thành công, quy trình mới tạo Docker image.
-
-[Demo](https://drive.google.com/drive/folders/1G_bjEpcm-tZ3RLfkDidG5amPt0frwsYC?usp=drive_link)
-
-### 2.9. Giới hạn yêu cầu xác thực trên cả hai backend
+### 2.7. Giới hạn yêu cầu xác thực trên cả hai backend
 
 **Vấn đề ở pha 1:**
 
@@ -178,6 +155,31 @@ Redis dùng Lua để tăng bộ đếm và đặt thời hạn trong cùng mộ
 - **Khi Redis gặp lỗi hoặc Circuit Breaker mở** — Kiểm tra các API chịu giới hạn trả lỗi 503 kèm hướng dẫn thử lại sau 5 giây.
 
 ![Luồng kiểm tra hạn mức yêu cầu xác thực qua nginx và Redis](docs/images/phase2-rate-limit-sequence.svg)
+
+### 2.8. Chống đặt vé trùng khi gửi lại yêu cầu
+
+**Vấn đề ở pha 1:**
+
+Nếu người dùng mất kết nối sau khi hệ thống tạo vé nhưng trước khi nhận phản hồi, việc gửi lại yêu cầu có thể tạo thêm vé và trừ ghế lần thứ hai.
+
+**Phương pháp:**
+
+Ứng dụng có thể gửi một mã duy nhất (Idempotency-Key) cho mỗi lần đặt vé và dùng lại mã đó nếu mất phản hồi. Nếu cùng người dùng gửi lại cùng mã và nội dung, hệ thống trả về vé đã tạo. Nếu nội dung thay đổi, hệ thống từ chối yêu cầu.
+
+[Demo](https://drive.google.com/drive/folders/1G_bjEpcm-tZ3RLfkDidG5amPt0frwsYC?usp=drive_link)
+
+### 2.9. Cân bằng tải giữa hai backend và tự động hóa kiểm thử
+
+**Vấn đề ở pha 1:**
+
+Hệ thống chỉ có một backend. Khi backend dừng, người dùng không thể tra cứu chuyến hay đặt vé. Nhóm cũng chưa có quy trình tự động chạy kiểm thử khi mã nguồn thay đổi.
+
+**Phương pháp:**
+
+- **Cân bằng tải** — nginx phân phối yêu cầu giữa hai backend. Nếu không kết nối được với một backend, nginx tạm ngừng gửi yêu cầu đến đó và chuyển lưu lượng sang backend còn lại.
+- **Kiểm thử tự động** — GitHub Actions chạy kiểm thử cho mỗi pull request và mỗi lần cập nhật nhánh chính. Chỉ khi kiểm thử thành công, quy trình mới tạo Docker image.
+
+[Demo](https://drive.google.com/drive/folders/1G_bjEpcm-tZ3RLfkDidG5amPt0frwsYC?usp=drive_link)
 
 ### 2.10. Truy vết yêu cầu và giám sát hệ thống
 
