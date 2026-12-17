@@ -1,6 +1,6 @@
 # Monitoring
 
-The application exposes Prometheus metrics at `/actuator/prometheus`. The existing Prometheus service scrapes both backend instances. Import `grafana/dashboards/busbooking-overview.json` into the existing Grafana service and select its Prometheus data source.
+Prometheus scrapes `/actuator/prometheus` on both backend instances. When started with Compose, Grafana automatically loads the Prometheus data source and the [Bus Booking - Service Overview dashboard](http://localhost:3000/d/busbooking-a5-overview/bus-booking-service-overview). To change the dashboard, edit [busbooking-overview.json](grafana/dashboards/busbooking-overview.json). Grafana checks for changes every 30 seconds.
 
 The dashboard shows request rate by route, HTTP p95 latency, the 5xx error rate, and HikariCP active, idle, pending, and maximum connections. It uses the existing Micrometer HTTP and HikariCP metrics; correlation IDs are kept in logs rather than metric labels to avoid high-cardinality time series.
 
